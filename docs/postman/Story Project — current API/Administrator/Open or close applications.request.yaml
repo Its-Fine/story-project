@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/event/status"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "closed": true
+    }
+order: 21000

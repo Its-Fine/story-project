@@ -1,5 +1,6 @@
 package com.example.story;
 
+import com.example.story.dto.event.RequestEventDto;
 import com.example.story.entity.ApplicationEntity;
 import com.example.story.entity.ContestEntity;
 import com.example.story.entity.EventSettingsEntity;
@@ -12,6 +13,7 @@ import com.example.story.repository.MemberRepository;
 import com.example.story.repository.UserRepository;
 import com.example.story.repository.WorkRepository;
 import com.example.story.testsupport.JwtTokens;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +51,7 @@ class StoryApplicationTests {
     @Autowired WorkRepository workRepository;
     @Autowired MemberRepository memberRepository;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired ObjectMapper objectMapper;
     @PersistenceContext EntityManager entityManager;
     UserEntity user;
     String access;
@@ -140,6 +143,12 @@ class StoryApplicationTests {
     }
 
     @Test
+    void eventStatusDtoAcceptsPdfAndLegacyFieldNames() throws Exception {
+        assertThat(objectMapper.readValue("{\"closed\":true}", RequestEventDto.class).getClose()).isTrue();
+        assertThat(objectMapper.readValue("{\"close\":false}", RequestEventDto.class).getClose()).isFalse();
+    }
+
+    @Test
     void closedEventRejectsNewApplications() throws Exception {
         mvc.perform(get("/api/v1/event/status").header("Authorization", "Bearer " + access))
                 .andExpect(status().isOk())
@@ -157,7 +166,8 @@ class StoryApplicationTests {
 
         mvc.perform(get("/api/v1/event/status").header("Authorization", "Bearer " + access))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.close").value(true));
+                .andExpect(jsonPath("$.close").value(true))
+                .andExpect(jsonPath("$.closed").value(true));
 
         mvc.perform(post("/api/v1/applications")
                         .param("conId", "1")
@@ -175,6 +185,39 @@ class StoryApplicationTests {
                                 """))
                 .andExpect(status().isGone())
                 .andExpect(jsonPath("$.message").value("Приём заявок закрыт. Новые заявки временно не принимаются."));
+    }
+
+    @Test
+    @Transactional
+    void personalClosedAccessAllowsSubmissionWhileGlobalStatusRemainsClosed() throws Exception {
+        EventSettingsEntity settings = eventSettings.findById((short) 1).orElseThrow();
+        settings.setApplicationsClosed(true);
+        eventSettings.saveAndFlush(settings);
+
+        user.setClosedAccess(true);
+        users.saveAndFlush(user);
+        ContestEntity contest = contestRepository.findAll().getFirst();
+
+        mvc.perform(get("/api/v1/event/status").header("Authorization", "Bearer " + access))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.close").value(true))
+                .andExpect(jsonPath("$.closed").value(true));
+
+        mvc.perform(post("/api/v1/applications")
+                        .param("conId", contest.getId().toString())
+                        .header("Authorization", "Bearer " + access)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Personal admission exception",
+                                  "description": "Allowed after the global close",
+                                  "city": "Moscow",
+                                  "members": [],
+                                  "isTeam": false,
+                                  "isCurator": false
+                                }
+                                """))
+                .andExpect(status().isCreated());
     }
 
     @Test

@@ -81,9 +81,7 @@ public class ApplicationsService {
     }
 
     public ResponseApplicationIdDto create(Long conId, RequestApplicationDto dto) {
-        if (eventService.isApplicationsClosed()) {
-            throw new IllegalStateException("Application submission is closed");
-        }
+        ensureApplicationsOpen();
 
         UserEntity user = getUserAndCheckConditions(conId, dto);
 
@@ -233,7 +231,7 @@ public class ApplicationsService {
     }
 
     private void ensureApplicationsOpen() {
-        if (eventService.isApplicationsClosed()) {
+        if (eventService.getClosed()) {
             throw new IllegalStateException("Application submission is closed");
         }
     }

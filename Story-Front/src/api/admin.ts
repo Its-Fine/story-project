@@ -1,4 +1,4 @@
-import { API_BASE_URL, apiClient } from './client';
+import { API_BASE_URL, PARTICIPANT_BASE_URL, apiClient } from './client';
 
 export interface AdminUser {
   userId: number;
@@ -194,7 +194,9 @@ export const adminApi = {
     }),
 
   getEventStatus: (token: string) =>
-    apiClient<{ close: boolean }>({ api: '/event/status', method: 'GET', token }),
+    apiClient<{ close: boolean; closed: boolean }>({
+      api: '/event/status', method: 'GET', token, baseUrl: PARTICIPANT_BASE_URL,
+    }),
 
   setEventStatus: (close: boolean, token: string) =>
     apiClient<{ close: boolean }>({

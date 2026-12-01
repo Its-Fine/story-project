@@ -158,7 +158,7 @@ public class WorksService {
     }
 
     private void ensureApplicationsOpen() {
-        if (eventService.isApplicationsClosed()) {
+        if (eventService.getClosed()) {
             throw new IllegalStateException("Application submission is closed");
         }
     }

@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{participantBaseUrl}}/applications/{{appId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "Updated work",
+      "description": "Updated description",
+      "city": "Moscow",
+      "organization": "",
+      "mentorName": "",
+      "members": []
+    }
+order: 9000

@@ -320,6 +320,48 @@
   }
 }
 
+.rejectionForm {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff7f8;
+
+  label {
+    display: grid;
+    flex: 1 1 260px;
+    gap: 5px;
+    color: $text-light;
+    font-size: 12px;
+  }
+
+  input {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid #ead0d2;
+    border-radius: 8px;
+    font: inherit;
+  }
+
+  button {
+    padding: 9px 11px;
+    border: 1px solid #ead0d2;
+    border-radius: 8px;
+    background: white;
+    color: $secondary;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { border-color: $primary; color: $primary; }
+    &:disabled { opacity: 0.5; cursor: not-allowed; }
+  }
+}
+
 .rejectionReason {
   padding: 9px 11px;
   margin-top: 10px;
@@ -473,6 +515,16 @@
     border-radius: 9px;
     font: inherit;
   }
+}
+
+.contestLockNotice {
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border: 1px solid rgba(214, 19, 36, 0.22);
+  border-radius: 10px;
+  color: #8f1420;
+  background: rgba(214, 19, 36, 0.06);
+  font-size: 14px;
 }
 
 .contestForm {
@@ -677,6 +729,81 @@
   }
 }
 
+.userRoleEditor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid #e7e7eb;
+  border-radius: 11px;
+  background: #f8f8fa;
+}
+
+.userRoleOptions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.userRoleOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid #dddde3;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #55555e;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+
+  input {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: $primary;
+  }
+
+  &:hover {
+    border-color: rgba(214, 19, 36, 0.45);
+  }
+
+  &:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: 0.72;
+  }
+}
+
+.userRoleOptionActive {
+  border-color: rgba(214, 19, 36, 0.28);
+  background: #fff1f2;
+  color: $primary;
+}
+
+.saveRolesButton {
+  min-height: 32px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: $primary;
+  color: #ffffff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:disabled {
+    background: #dedee3;
+    color: #888891;
+    cursor: default;
+  }
+}
+
 .userApplications {
   min-width: 70px;
   text-align: right;
@@ -804,6 +931,16 @@
     width: 100%;
     justify-content: flex-start;
     padding-left: 52px;
+  }
+
+  .userRoleEditor {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .saveRolesButton {
+    align-self: flex-start;
   }
 }
 

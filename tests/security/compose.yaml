@@ -6,8 +6,14 @@ services:
       POSTGRES_DB: security_test
       POSTGRES_USER: security_test
       POSTGRES_PASSWORD: security_test_only
+      STORY_MIGRATION_DB_PASSWORD: security_migrator_only
+      STORY_AUTH_DB_PASSWORD: security_auth_only
+      STORY_BACK_DB_PASSWORD: security_back_only
+      STORY_ADMIN_DB_PASSWORD: security_admin_only
     tmpfs:
       - /var/lib/postgresql/data
+    volumes:
+      - ../../Story-Data/services/postgresql/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U security_test -d security_test"]
       interval: 2s
@@ -23,16 +29,21 @@ services:
     environment:
       STORY_DATASOURCE_HOST: postgresql
       POSTGRES_DB: security_test
-      POSTGRES_USER: security_test
-      POSTGRES_PASSWORD: security_test_only
+      STORY_BACK_DB_PASSWORD: security_back_only
+      STORY_MIGRATION_DB_PASSWORD: security_migrator_only
       STORY_JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
-      STORY_ADMIN_USERNAME: security-admin@example.com
-      STORY_ADMIN_PASSWORD: Security-admin-test-123
+      STORY_CORS_ALLOWED_ORIGINS: http://localhost
+      STORY_BOOTSTRAP_ADMIN_ENABLED: "false"
       STORY_MINIO_HOST: unused-minio
       MINIO_ROOT_USER: test-access-key
       MINIO_ROOT_PASSWORD: test-secret-key
       MINIO_MC_BUCKET: test-bucket
     ports: ["127.0.0.1::8000"]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8000'"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
     depends_on:
       postgresql:
         condition: service_healthy
@@ -46,11 +57,33 @@ services:
     environment:
       STORY_DATASOURCE_HOST: postgresql
       POSTGRES_DB: security_test
-      POSTGRES_USER: security_test
-      POSTGRES_PASSWORD: security_test_only
+      STORY_AUTH_DB_PASSWORD: security_auth_only
       STORY_JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
       STORY_COOKIE_SECURE: "false"
+      STORY_COOKIE_SAME_SITE: Lax
+      STORY_CORS_ALLOWED_ORIGINS: http://localhost
     ports: ["127.0.0.1::8001"]
     depends_on:
-      postgresql:
+      back:
+        condition: service_healthy
+
+  admin:
+    build:
+      context: ../..
+      dockerfile: tests/security/Dockerfile
+      args:
+        MODULE: story-admin
+    environment:
+      STORY_DATASOURCE_HOST: postgresql
+      POSTGRES_DB: security_test
+      STORY_ADMIN_DB_PASSWORD: security_admin_only
+      STORY_JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      STORY_CORS_ALLOWED_ORIGINS: http://localhost
+      STORY_MINIO_HOST: unused-minio
+      MINIO_ROOT_USER: test-access-key
+      MINIO_ROOT_PASSWORD: test-secret-key
+      MINIO_MC_BUCKET: test-bucket
+    ports: ["127.0.0.1::8002"]
+    depends_on:
+      back:
         condition: service_healthy

@@ -12,7 +12,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.security.Key;
+import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -28,17 +30,28 @@ public class JwtService {
         return Keys.hmacShaKeyFor(Decoders.BASE64.decode(storyAuthProperties.getJwt().getSecret()));
     }
 
-    public String generateAccessToken(AuthUser user) {
-        return generateToken(user, ACCESS_TOKEN, storyAuthProperties.getJwt().getExpirationAccess().toMillis());
+    public String generateAccessToken(AuthUser user, UUID sessionId) {
+        return generateToken(
+                user,
+                ACCESS_TOKEN,
+                storyAuthProperties.getJwt().getExpirationAccess().toMillis(),
+                sessionId
+        );
     }
 
-    public String generateRefreshToken(AuthUser user) {
-        return generateToken(user, REFRESH_TOKEN, storyAuthProperties.getJwt().getExpirationRefresh().toMillis());
+    public String generateRefreshToken(AuthUser user, UUID sessionId) {
+        return generateToken(
+                user,
+                REFRESH_TOKEN,
+                storyAuthProperties.getJwt().getExpirationRefresh().toMillis(),
+                sessionId
+        );
     }
 
-    private String generateToken(AuthUser user, String tokenType, long expirationMillis) {
+    private String generateToken(AuthUser user, String tokenType, long expirationMillis, UUID tokenId) {
         Date now = new Date();
         return Jwts.builder()
+                .setId(tokenId.toString())
                 .setSubject(user.getEmail())
                 .claim("role", user.getRole())
                 .claim(TOKEN_TYPE_CLAIM, tokenType)
@@ -49,24 +62,42 @@ public class JwtService {
     }
 
     public String extractAccessTokenSubject(String token) {
-        return parseSubject(token, ACCESS_TOKEN);
+        return extractAccessTokenClaims(token).subject();
+    }
+
+    public AccessTokenClaims extractAccessTokenClaims(String token) {
+        Claims claims = parseClaims(token, ACCESS_TOKEN);
+        return new AccessTokenClaims(
+                claims.getSubject(),
+                parseTokenId(claims, "Access")
+        );
     }
 
     public String extractRefreshTokenSubject(String token) {
-        return parseSubject(token, REFRESH_TOKEN);
+        return extractRefreshTokenClaims(token).subject();
+    }
+
+    public RefreshTokenClaims extractRefreshTokenClaims(String token) {
+        Claims claims = parseClaims(token, REFRESH_TOKEN);
+        return new RefreshTokenClaims(
+                claims.getSubject(),
+                parseTokenId(claims, "Refresh"),
+                claims.getExpiration().toInstant()
+        );
     }
 
     public boolean isAccessTokenValid(String token) {
-        return isTokenValid(token, ACCESS_TOKEN);
+        try {
+            extractAccessTokenClaims(token);
+            return true;
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
     }
 
     public boolean isRefreshTokenValid(String token) {
-        return isTokenValid(token, REFRESH_TOKEN);
-    }
-
-    private boolean isTokenValid(String token, String expectedType) {
         try {
-            parseSubject(token, expectedType);
+            extractRefreshTokenClaims(token);
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
@@ -74,6 +105,10 @@ public class JwtService {
     }
 
     private String parseSubject(String token, String expectedType) {
+        return parseClaims(token, expectedType).getSubject();
+    }
+
+    private Claims parseClaims(String token, String expectedType) {
         var parser = Jwts.parserBuilder()
                 .setSigningKey(getSigningKey())
                 .require(TOKEN_TYPE_CLAIM, expectedType)
@@ -90,6 +125,24 @@ public class JwtService {
         if (subject == null || subject.isBlank() || expiration == null || !expiration.after(new Date())) {
             throw new MalformedJwtException("Token must have a subject and a future expiration");
         }
-        return subject;
+        return claims;
+    }
+
+    private UUID parseTokenId(Claims claims, String tokenKind) {
+        String tokenId = claims.getId();
+        if (tokenId == null || tokenId.isBlank()) {
+            throw new MalformedJwtException(tokenKind + " token must have a session id");
+        }
+        try {
+            return UUID.fromString(tokenId);
+        } catch (IllegalArgumentException exception) {
+            throw new MalformedJwtException("Invalid " + tokenKind.toLowerCase() + " session id", exception);
+        }
+    }
+
+    public record AccessTokenClaims(String subject, UUID sessionId) {
+    }
+
+    public record RefreshTokenClaims(String subject, UUID sessionId, Instant expiresAt) {
     }
 }

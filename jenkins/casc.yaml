@@ -1,0 +1,104 @@
+jenkins:
+  systemMessage: "Story Project — local Jenkins managed by Configuration as Code"
+  numExecutors: 0
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_ID}"
+          name: "Story administrator"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    globalMatrix:
+      entries:
+        - user:
+            name: "${JENKINS_ADMIN_ID}"
+            permissions:
+              - "Overall/Administer"
+  nodes:
+    - permanent:
+        name: "story-docker-local"
+        remoteFS: "/home/jenkins/agent"
+        numExecutors: 2
+        mode: EXCLUSIVE
+        labelString: "story-docker linux docker"
+        launcher:
+          ssh:
+            host: "agent"
+            port: 22
+            credentialsId: "story-agent-ssh"
+            launchTimeoutSeconds: 60
+            maxNumRetries: 10
+            retryWaitTime: 5
+            sshHostKeyVerificationStrategy:
+              knownHostsFileKeyVerificationStrategy: {}
+            tcpNoDelay: true
+        nodeProperties:
+          - envVars:
+              env:
+                - key: "CI_AGENT_CONTAINER"
+                  value: "story-jenkins-agent"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - basicSSHUserPrivateKey:
+              scope: SYSTEM
+              id: "story-agent-ssh"
+              description: "SSH key for the local isolated Docker agent"
+              username: "jenkins"
+              privateKeySource:
+                directEntry:
+                  privateKey: "${readFile:${SSH_PRIVATE_FILE_PATH}}"
+          - file:
+              scope: GLOBAL
+              id: "story-production-env"
+              description: "Local Story environment for maintenance jobs"
+              fileName: "story.env"
+              secretBytes: "${readFileBase64:${STORY_ENV_FILE_PATH}}"
+
+unclassified:
+  location:
+    url: "${JENKINS_URL}"
+
+jobs:
+  - script: >
+      pipelineJob('story-project-main') {
+        description('Проверка main: backend, frontend и сборка Docker-образов. Публикация и deploy выключены по умолчанию.')
+        definition {
+          cpsScm {
+            lightweight(true)
+            scm {
+              git {
+                remote {
+                  url('https://github.com/Its-Fine/story-project.git')
+                }
+                branches('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('story-project-local') {
+        description('Проверка текущих локальных файлов без commit/push: backend, frontend и Docker-образы.')
+        definition {
+          cps {
+            script(new File('/workspace/Jenkinsfile.local').getText('UTF-8'))
+            sandbox()
+          }
+        }
+      }
+  - script: >
+      pipelineJob('story-maintenance') {
+        description('Браузерный интерфейс для безопасных команд Story-Data/tools/storyctl.sh.')
+        definition {
+          cps {
+            script(new File('/workspace/Jenkinsfile.maintenance').getText('UTF-8'))
+            sandbox()
+          }
+        }
+      }

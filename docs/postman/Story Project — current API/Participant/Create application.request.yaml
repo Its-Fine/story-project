@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{participantBaseUrl}}/applications?conId={{contestId}}"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "My work",
+      "description": "Description",
+      "city": "Moscow",
+      "organization": "",
+      "mentorName": "",
+      "isTeam": false,
+      "isCurator": false,
+      "members": []
+    }
+order: 7000

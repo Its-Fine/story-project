@@ -4,7 +4,7 @@ import { DecorLines } from '../../components/Layout/DecorLines';
 import { Button } from '../../components/UI/Button';
 import { applicationsApi } from '../../api/applications';
 import { usersApi, AccountData } from '../../api/users';
-import { API_BASE_URL } from '../../api/client';
+import { PARTICIPANT_BASE_URL } from '../../api/client';
 import { Application, ApplicationMemberUpdate, Contest } from '../../api/applications';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -177,8 +177,8 @@ export const ProfilePage = () => {
           : response.error?.message || t('Не удалось изменить пароль'));
       }
       setPasswordDraft({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      setPasswordMessage(t('Пароль успешно изменён'));
-      setIsChangingPassword(false);
+      await signOut();
+      navigate('/', { replace: true });
     } catch (passwordError) {
       setError(passwordError instanceof Error ? passwordError.message : t('Не удалось изменить пароль'));
     } finally {
@@ -216,8 +216,8 @@ export const ProfilePage = () => {
     setError('');
   };
 
-  const handleLogout = () => {
-    signOut();
+  const handleLogout = async () => {
+    await signOut();
     navigate('/', { replace: true });
   };
 
@@ -344,7 +344,7 @@ export const ProfilePage = () => {
   const downloadWork = async (workId: number, name: string) => {
     const token = localStorage.getItem('token');
     if (!token) return;
-    const response = await fetch(`${API_BASE_URL}/works/${workId}/file`, {
+    const response = await fetch(`${PARTICIPANT_BASE_URL}/works/${workId}/file`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!response.ok) {

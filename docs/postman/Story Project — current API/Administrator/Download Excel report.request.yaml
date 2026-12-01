@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/reports/applications/excel"
+method: GET
+order: 22000

@@ -14,7 +14,6 @@ import {
   AdminUser,
   AdminWork,
 } from '../../api/admin';
-import { authApi } from '../../api/auth';
 import { getRoleLabel } from '../../utils/roleLabels';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -36,6 +35,15 @@ const emptyRoleDraft: AccessRoleRequest = {
 };
 
 const getToken = () => localStorage.getItem('token');
+
+const getUserRoles = (user: AdminUser) => user.roles?.length ? user.roles : [user.role].filter(Boolean);
+
+const haveSameRoles = (left: string[], right: string[]) => {
+  const normalizedLeft = [...left].sort();
+  const normalizedRight = [...right].sort();
+  return normalizedLeft.length === normalizedRight.length
+    && normalizedLeft.every((role, index) => role === normalizedRight[index]);
+};
 
 const saveBlob = (blob: Blob, fileName: string) => {
   const url = URL.createObjectURL(blob);
@@ -81,9 +89,12 @@ export const AdminPage = () => {
   const [editingContestId, setEditingContestId] = useState<number | null>(null);
   const [roleDraft, setRoleDraft] = useState<AccessRoleRequest>(emptyRoleDraft);
   const [editingRoleName, setEditingRoleName] = useState<string | null>(null);
+  const [userRoleDrafts, setUserRoleDrafts] = useState<Record<number, string[]>>({});
   const [expandedApplicationId, setExpandedApplicationId] = useState<number | null>(null);
   const [worksByApplication, setWorksByApplication] = useState<Record<number, AdminWork[]>>({});
   const [ratingDrafts, setRatingDrafts] = useState<Record<number, string>>({});
+  const [rejectingApplicationId, setRejectingApplicationId] = useState<number | null>(null);
+  const [rejectionDrafts, setRejectionDrafts] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -93,11 +104,9 @@ export const AdminPage = () => {
   const handleLogout = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
-    const token = getToken();
     try {
-      if (token) await authApi.logout(token);
+      await signOut();
     } finally {
-      signOut();
       navigate('/', { replace: true });
     }
   };
@@ -134,6 +143,7 @@ export const AdminPage = () => {
       setApplicationCount(applicationsTotal?.data ?? 0);
       setEventClosed(Boolean(event?.data?.close));
       setUsers(usersResult?.data ?? []);
+      setUserRoleDrafts({});
       setApplications(applicationsResult?.data ?? []);
       setContests(contestsResult?.data ?? []);
       setRoles(rolesResult?.data ?? []);
@@ -160,6 +170,7 @@ export const AdminPage = () => {
         throw new Error(result.error?.message || t('Не удалось загрузить пользователей'));
       }
       setUsers(result.data ?? []);
+      setUserRoleDrafts({});
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : t('Ошибка загрузки пользователей'));
     } finally {
@@ -174,6 +185,10 @@ export const AdminPage = () => {
   };
 
   const editContest = (contest: AdminContest) => {
+    if (!eventClosed) {
+      setError(t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.'));
+      return;
+    }
     setEditingContestId(contest.conId);
     setContestDraft({
       name: contest.name,
@@ -192,6 +207,10 @@ export const AdminPage = () => {
     event.preventDefault();
     const token = getToken();
     if (!token || busy) return;
+    if (editingContestId !== null && !eventClosed) {
+      setError(t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.'));
+      return;
+    }
     if (!contestDraft.name.trim() || !contestDraft.description.trim()) {
       setError(t('Заполните название и описание номинации.'));
       return;
@@ -225,6 +244,10 @@ export const AdminPage = () => {
 
   const deleteContest = async (contest: AdminContest) => {
     const token = getToken();
+    if (!eventClosed) {
+      setError(t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.'));
+      return;
+    }
     if (!token || busy || !window.confirm(t(`Удалить номинацию «${contest.name}»?`))) return;
     setBusy(true);
     setError('');
@@ -344,7 +367,23 @@ export const AdminPage = () => {
     }
   };
 
-  const changeUserRoles = async (user: AdminUser, rolesToSet: string[]) => {
+  const updateUserRoleDraft = (user: AdminUser, roleName: string, selected: boolean) => {
+    const current = userRoleDrafts[user.userId] ?? getUserRoles(user);
+    const next = selected
+      ? Array.from(new Set([...current, roleName]))
+      : current.filter(role => role !== roleName);
+
+    if (next.length === 0) {
+      setError(t('У пользователя должна остаться хотя бы одна роль.'));
+      return;
+    }
+
+    setError('');
+    setUserRoleDrafts(previous => ({ ...previous, [user.userId]: next }));
+  };
+
+  const changeUserRoles = async (user: AdminUser) => {
+    const rolesToSet = userRoleDrafts[user.userId] ?? getUserRoles(user);
     const token = getToken();
     const currentPassword = requireAdminPassword();
     if (!token || !currentPassword || busy) return;
@@ -360,6 +399,7 @@ export const AdminPage = () => {
       setUsers(previous => previous.map(item => item.userId === user.userId
         ? { ...item, role: rolesToSet[0], roles: rolesToSet }
         : item));
+      setUserRoleDrafts(previous => ({ ...previous, [user.userId]: rolesToSet }));
       setAdminPassword('');
       setNotice(t('Роль пользователя обновлена.'));
     } catch (actionError) {
@@ -392,18 +432,14 @@ export const AdminPage = () => {
   const changeApplicationStatus = async (
     application: AdminApplication,
     status: AdminApplication['status'],
+    rejectionReasonInput?: string,
   ) => {
     const token = getToken();
     if (!token || busy) return;
 
     let rejectionReason: string | undefined;
     if (status === 'REJECTED') {
-      const reason = window.prompt(
-        t('Укажите причину отклонения'),
-        application.rejectionReason || '',
-      );
-      if (reason === null) return;
-      rejectionReason = reason.trim();
+      rejectionReason = (rejectionReasonInput || '').trim();
       if (!rejectionReason) {
         setError(t('Причина отклонения обязательна'));
         return;
@@ -419,6 +455,7 @@ export const AdminPage = () => {
         throw new Error(result.error?.message || t('Не удалось изменить статус заявки'));
       }
       setApplications(previous => previous.map(item => item.appId === application.appId ? result.data! : item));
+      setRejectingApplicationId(null);
       setNotice(t('Статус заявки обновлён.'));
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : t('Не удалось изменить статус заявки'));
@@ -654,9 +691,37 @@ export const AdminPage = () => {
                     )}
                     {can('application:moderate') && <div className={css.moderationActions}>
                       <button onClick={() => void changeApplicationStatus(application, 'ACCEPTED')} disabled={busy || application.status === 'ACCEPTED'}>{t('Принять')}</button>
-                      <button onClick={() => void changeApplicationStatus(application, 'REJECTED')} disabled={busy || application.status === 'REJECTED'}>{t('Отклонить')}</button>
+                      <button onClick={() => {
+                        setRejectingApplicationId(application.appId);
+                        setRejectionDrafts(previous => ({
+                          ...previous,
+                          [application.appId]: previous[application.appId] ?? application.rejectionReason ?? '',
+                        }));
+                      }} disabled={busy || application.status === 'REJECTED'}>{t('Отклонить')}</button>
                       <button onClick={() => void changeApplicationStatus(application, 'PENDING')} disabled={busy || application.status === 'PENDING'}>{t('Вернуть на рассмотрение')}</button>
                     </div>}
+                    {rejectingApplicationId === application.appId && (
+                      <div className={css.rejectionForm}>
+                        <label>
+                          <span>{t('Причина отклонения')}</span>
+                          <input
+                            aria-label={t('Причина отклонения')}
+                            value={rejectionDrafts[application.appId] ?? ''}
+                            onChange={event => setRejectionDrafts(previous => ({
+                              ...previous,
+                              [application.appId]: event.target.value,
+                            }))}
+                            disabled={busy}
+                          />
+                        </label>
+                        <button onClick={() => void changeApplicationStatus(
+                          application,
+                          'REJECTED',
+                          rejectionDrafts[application.appId],
+                        )} disabled={busy}>{t('Подтвердить отклонение')}</button>
+                        <button onClick={() => setRejectingApplicationId(null)} disabled={busy}>{t('Отмена')}</button>
+                      </div>
+                    )}
                     {can('work:read:any') && expandedApplicationId === application.appId && (
                       <div className={css.worksList}>
                         {(worksByApplication[application.appId] ?? []).length === 0 ? (
@@ -702,6 +767,10 @@ export const AdminPage = () => {
               </div>
               <span className={css.resultCount}>{contests.length} {t('всего')}</span>
             </div>
+
+            {!eventClosed && (
+              <p className={css.contestLockNotice}>{t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.')}</p>
+            )}
 
             <form className={css.contestForm} onSubmit={saveContest}>
               <label>
@@ -761,8 +830,18 @@ export const AdminPage = () => {
                     <small>{t('Возраст:')} {contest.startAge}–{contest.endAge}</small>
                   </div>
                   <div className={css.userActions}>
-                    <button className={css.textButton} onClick={() => editContest(contest)} disabled={busy}>{t('Редактировать')}</button>
-                    <button className={css.textButton} onClick={() => void deleteContest(contest)} disabled={busy}>{t('Удалить')}</button>
+                    <button
+                      className={css.textButton}
+                      onClick={() => editContest(contest)}
+                      disabled={busy || !eventClosed}
+                      title={!eventClosed ? t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.') : undefined}
+                    >{t('Редактировать')}</button>
+                    <button
+                      className={css.textButton}
+                      onClick={() => void deleteContest(contest)}
+                      disabled={busy || !eventClosed}
+                      title={!eventClosed ? t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.') : undefined}
+                    >{t('Удалить')}</button>
                   </div>
                 </article>
               ))}
@@ -888,21 +967,42 @@ export const AdminPage = () => {
                       <button className={css.textButton} onClick={() => void toggleUserBanned(user)} disabled={busy}>
                         {user.banned ? t('Разблокировать') : t('Заблокировать')}
                       </button>
-                      {can('role:manage') && <div aria-label={t('Роли пользователя')}>
-                        {roles.map(role => (
-                          <label key={role.name}>
-                            <input type="checkbox" checked={(user.roles ?? [user.role]).includes(role.name)} disabled={busy}
-                              onChange={event => {
-                                const current = user.roles ?? [user.role];
-                                const next = event.target.checked
-                                  ? [...current, role.name]
-                                  : current.filter(item => item !== role.name);
-                                if (next.length) void changeUserRoles(user, next);
-                              }} />
-                            {role.name}
-                          </label>
-                        ))}
-                      </div>}
+                      {can('role:manage') && (() => {
+                        const savedRoles = getUserRoles(user);
+                        const selectedRoles = userRoleDrafts[user.userId] ?? savedRoles;
+                        const hasChanges = !haveSameRoles(savedRoles, selectedRoles);
+                        return (
+                          <div className={css.userRoleEditor} aria-label={t('Роли пользователя')}>
+                            <div className={css.userRoleOptions}>
+                              {roles.map(role => {
+                                const checked = selectedRoles.includes(role.name);
+                                return (
+                                  <label
+                                    className={`${css.userRoleOption} ${checked ? css.userRoleOptionActive : ''}`}
+                                    key={role.name}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      disabled={busy || (checked && selectedRoles.length === 1)}
+                                      onChange={event => updateUserRoleDraft(user, role.name, event.target.checked)}
+                                    />
+                                    <span>{role.name}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                            <button
+                              className={css.saveRolesButton}
+                              type="button"
+                              onClick={() => void changeUserRoles(user)}
+                              disabled={busy || !hasChanges}
+                            >
+                              {t('Сохранить роли')}
+                            </button>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </article>
                 ))}

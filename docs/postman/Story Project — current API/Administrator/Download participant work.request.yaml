@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/works/{{workId}}/file"
+method: GET
+order: 18000

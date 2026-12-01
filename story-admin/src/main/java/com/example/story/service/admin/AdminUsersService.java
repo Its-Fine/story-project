@@ -84,7 +84,8 @@ public class AdminUsersService {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
         user.setPassword(passwordEncoder.encode(dto.getNewPassword()));
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
+        userRepository.revokeActiveAuthSessions(user.getId(), "ADMIN_PASSWORD_RESET");
     }
 
     public void updateUserAccess(Long userId, RequestUserAccessDto dto) {
@@ -124,6 +125,9 @@ public class AdminUsersService {
         userRepository.save(user);
         userRepository.auditSecurityChange(
                 admin.getId(), user.getId(), "banned", previousValue, nextValue);
+        if (nextValue) {
+            userRepository.revokeActiveAuthSessions(user.getId(), "USER_BANNED");
+        }
     }
 
     public void updateUserRoles(Long userId, RequestUserRolesDto dto) {

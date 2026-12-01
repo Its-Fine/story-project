@@ -7,6 +7,7 @@ import com.example.story.exception.ResourceNotFoundException;
 import com.example.story.mapper.ContestMapper;
 import com.example.story.repository.ApplicationRepository;
 import com.example.story.repository.ContestRepository;
+import com.example.story.service.EventService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ public class AdminContestsService {
     private final ContestRepository contestRepository;
     private final ApplicationRepository applicationRepository;
     private final ContestMapper contestMapper;
+    private final EventService eventService;
 
     @Transactional(readOnly = true)
     public List<ResponseContestDto> obtainAll() {
@@ -55,6 +57,7 @@ public class AdminContestsService {
     public ResponseContestDto update(Long contestId, RequestContestDto dto) {
         requireAuthority(CONTEST_MANAGE);
         ContestEntity contest = findContest(contestId);
+        ensureContestMaintenanceAllowed();
         String name = dto.getName().trim();
         contestRepository.findByName(name)
                 .filter(existing -> !existing.getId().equals(contestId))
@@ -72,10 +75,18 @@ public class AdminContestsService {
     public void delete(Long contestId) {
         requireAuthority(CONTEST_MANAGE);
         ContestEntity contest = findContest(contestId);
+        ensureContestMaintenanceAllowed();
         if (applicationRepository.countByContestId(contestId) > 0) {
             throw new IllegalStateException("Нельзя удалить номинацию, к которой уже привязаны заявки");
         }
         contestRepository.delete(contest);
+    }
+
+    private void ensureContestMaintenanceAllowed() {
+        if (!eventService.isApplicationsClosed()) {
+            throw new IllegalStateException(
+                    "Нельзя редактировать или удалять номинации, пока конкурс идёт и приём заявок открыт");
+        }
     }
 
     private ContestEntity findContest(Long contestId) {

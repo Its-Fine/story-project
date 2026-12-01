@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: b69d124a-2838-4eef-8cb6-ec113a7e07ea
+
+localResources:
+  collections:
+    - ../docs/postman/Story Project — current API

@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { apiClient, PARTICIPANT_BASE_URL } from './client';
 
 export interface Application {
   appId: number;
@@ -75,6 +75,7 @@ export const applicationsApi = {
       api: '/contests/all',
       method: 'GET',
       token,
+      baseUrl: PARTICIPANT_BASE_URL,
     }),
 
   createApplication: (data: SendApplicationRequest, contestId: string, token: string) =>
@@ -83,6 +84,7 @@ export const applicationsApi = {
       method: 'POST',
       values: data,
       token,
+      baseUrl: PARTICIPANT_BASE_URL,
     }),
 
   deleteApplication: (appId: number, token: string) =>
@@ -90,6 +92,7 @@ export const applicationsApi = {
       api: `/applications/${appId}`,
       method: 'DELETE',
       token,
+      baseUrl: PARTICIPANT_BASE_URL,
     }),
 
   updateApplication: (appId: number, data: UpdateApplicationRequest, token: string) =>
@@ -98,6 +101,7 @@ export const applicationsApi = {
       method: 'PUT',
       values: data,
       token,
+      baseUrl: PARTICIPANT_BASE_URL,
     }),
 
   getUserApplications: (token: string) =>
@@ -105,6 +109,7 @@ export const applicationsApi = {
       api: '/applications',
       method: 'GET',
       token,
+      baseUrl: PARTICIPANT_BASE_URL,
     }),
 
 };

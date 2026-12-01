@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import css from './Header.module.scss';
 import { getRoleLabel } from '../../utils/roleLabels';
-import { authApi } from '../../api/auth';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { canOpenAdmin } from '../../utils/access';
@@ -22,12 +21,10 @@ export const Header = ({ role }: HeaderProps) => {
   const handleLogout = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
-    const token = localStorage.getItem('token');
     try {
-      if (token) await authApi.logout(token);
-    } finally {
-      signOut();
+      await signOut();
       navigate('/', { replace: true });
+    } finally {
       setLoggingOut(false);
     }
   };

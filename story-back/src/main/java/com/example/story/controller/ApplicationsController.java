@@ -26,7 +26,7 @@ public class ApplicationsController {
     @PreAuthorize("hasAuthority(T(com.example.story.security.Permissions).APPLICATION_WRITE_OWN)")
     public ResponseEntity<?> post(@RequestParam Long conId, @RequestBody @Validated(Group.Create.class) RequestApplicationDto dto) {
         try {
-            if (eventService.isApplicationsClosed()) {
+            if (eventService.getClosed()) {
                 return ResponseEntity.status(HttpStatus.GONE)
                         .body(new ResponseErrorDto("Приём заявок закрыт. Новые заявки временно не принимаются."));
             }

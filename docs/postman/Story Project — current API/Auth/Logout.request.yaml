@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/logout"
+method: POST
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Logout returns 200', () => {
+        pm.response.to.have.status(200);
+      });
+      if (pm.response.code === 200) {
+        pm.collectionVariables.unset('accessToken');
+      }
+order: 6000

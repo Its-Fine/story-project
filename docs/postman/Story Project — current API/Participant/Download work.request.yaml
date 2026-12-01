@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{participantBaseUrl}}/works/{{workId}}/file"
+method: GET
+order: 14000

@@ -14,6 +14,7 @@ Set-Location C:\story-project
 
 # После ручного заполнения домена/CORS проверить файл и Compose.
 .\Story-Data\tools\storyctl.ps1 check-config
+.\Story-Data\tools\storyctl.ps1 start
 
 .\Story-Data\tools\storyctl.ps1 status
 .\Story-Data\tools\storyctl.ps1 logs story-back -Follow
@@ -30,6 +31,7 @@ Set-Location C:\story-project
 cd /opt/story-project
 ./Story-Data/tools/storyctl.sh init-env
 ./Story-Data/tools/storyctl.sh check-config
+./Story-Data/tools/storyctl.sh start
 ./Story-Data/tools/storyctl.sh status
 STORY_LOG_FOLLOW=true ./Story-Data/tools/storyctl.sh logs story-back
 ./Story-Data/tools/storyctl.sh restart story-back
@@ -66,7 +68,22 @@ STORY_DOCKER_CONTEXT=story-production ./Story-Data/tools/storyctl.sh status
 
 Важно: env-файл и исходники Compose читаются на локальной машине, с которой
 запущена команда, а контейнеры создаются удалённым Docker Engine. Для production
-предпочтительнее собирать и публиковать готовые образы в CI; это будет частью T10.
+используйте готовые commit-tagged образы из Jenkins pipeline. Реальный registry,
+SSH endpoint и Jenkins Credentials должны быть проверены на тестовом стенде до
+первого production-развёртывания.
+
+## Работа через браузер
+
+Для обслуживания через браузер подготовлена задача Jenkins `story-maintenance`.
+Она позволяет выбрать `start`, `status`, `logs`, `restart`, `update` или
+`check-config`, показывает результат в Console Output и требует подтверждения
+перед перезапуском или обновлением.
+
+Jenkins controller можно запустить командой `.\jenkins\setup.ps1` и открыть по
+адресу <http://localhost:8081/>. Выполнение команд специально вынесено на
+доверенный Linux-agent с меткой `story-docker`; controller не получает прямой
+доступ к Docker socket компьютера. Env-файл добавляется как Secret file credential
+с ID `story-production-env`. Подробности: [Jenkins CI/CD](ci-cd.md).
 
 ## Безопасный порядок обновления
 
@@ -76,5 +93,6 @@ STORY_DOCKER_CONTEXT=story-production ./Story-Data/tools/storyctl.sh status
 4. Проверить `status` и `logs <service>`.
 5. Только после проверки переходить к следующему сервису.
 
-Команда не выполняет `git pull`: выбор конкретного коммита остаётся явным
-действием оператора и позднее будет связан с тегом Docker-образа в Jenkins.
+Команда не выполняет `git pull`: выбор исходников остаётся явным действием
+оператора. При Jenkins-развёртывании используйте неизменяемый тег образа на основе
+commit SHA, чтобы результат можно было проследить и откатить.

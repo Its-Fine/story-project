@@ -30,7 +30,7 @@ public class EventService {
         requireAuthority(EVENT_MANAGE);
         EventSettingsEntity settings = getOrCreateSettings();
         settings.setApplicationsClosed(dto.getClose());
-        EventSettingsEntity savedSettings = eventSettingsRepository.save(settings);
+        EventSettingsEntity savedSettings = eventSettingsRepository.saveAndFlush(settings);
 
         ResponseEventDto result = new ResponseEventDto();
         result.setClose(savedSettings.getApplicationsClosed());
@@ -58,7 +58,7 @@ public class EventService {
     @Transactional(readOnly = true)
     public Boolean getClosed() {
         UserEntity user = getCurrentUser(userRepository);
-        return !user.getClosedAccess() && isApplicationsClosed();
+        return !Boolean.TRUE.equals(user.getClosedAccess()) && isApplicationsClosed();
     }
 
     private EventSettingsEntity getOrCreateSettings() {

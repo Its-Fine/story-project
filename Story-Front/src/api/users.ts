@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { apiClient, PARTICIPANT_BASE_URL } from './client';
 
 export interface AccountData {
   userId: number;
@@ -24,6 +24,7 @@ export const usersApi = {
     api: '/account/data',
     method: 'GET',
     token,
+    baseUrl: PARTICIPANT_BASE_URL,
   }),
 
   updateAccountData: (data: UpdateAccountData, token: string) => apiClient<void>({
@@ -31,6 +32,7 @@ export const usersApi = {
     method: 'PUT',
     values: data,
     token,
+    baseUrl: PARTICIPANT_BASE_URL,
   }),
 
   updatePassword: (data: UpdatePasswordData, token: string) => apiClient<void>({
@@ -38,5 +40,6 @@ export const usersApi = {
     method: 'PUT',
     values: data,
     token,
+    baseUrl: PARTICIPANT_BASE_URL,
   }),
 };

@@ -59,6 +59,8 @@ public class AdminContestsController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ResponseErrorDto(e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(new ResponseErrorDto(e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(new ResponseErrorDto(e.getMessage()));
         }
     }
 

@@ -19,8 +19,8 @@
 
 ## Сборка backend
 
-Для локальной сборки нужны JDK 21 и Maven. Из корня репозитория оба действующих
-backend-сервиса собираются и проверяются одной командой:
+Для локальной сборки нужны JDK 21 и Maven. Из корня репозитория три запускаемых
+backend-сервиса и общий библиотечный модуль собираются и проверяются одной командой:
 
 ```powershell
 mvn verify
@@ -66,8 +66,7 @@ mvn -pl story-admin -am verify
 ### 2. Соберите и запустите приложение
 
 ```powershell
-Set-Location .\Story-Data
-docker compose up -d --build
+.\Story-Data\tools\storyctl.ps1 start
 ```
 
 Первый запуск может занять несколько минут: Docker скачает образы, выполнит тесты
@@ -86,8 +85,9 @@ docker compose up -d --build
 | PostgreSQL | `localhost:5432` (подключаться через pgAdmin/DBeaver; это не сайт и в браузере не открывается) |
 | MinIO API / консоль | `localhost:9000` / <http://localhost:9001> |
 
-Фронтенд перенаправляет авторизацию в `story-auth`, административные запросы и
-отчёты — в `story-admin`, остальные API-запросы — в `story-back`. Обычно
+Фронтенд перенаправляет `/api/v1/auth/**` в `story-auth`, `/api/v1/admin/**` и
+`/api/v1/reports/**` — в `story-admin`, а `/api/v1/participant/**` — в
+`story-back`. Неизвестные и устаревшие `/api/v1/**` возвращают 404. Обычно
 достаточно открыть только `http://localhost:3000`.
 
 Прямой доступ с хоста к портам 8000–8002 закрыт. Таблица маршрутов и сетей:
@@ -148,8 +148,9 @@ $env:STORY_FRONTEND_HOST_PORT = '3001'
 docker compose up -d --build
 
 Set-Location ..\Story-Front
-$env:REACT_APP_API_URL = 'http://localhost:3001/api/v1'
+$env:REACT_APP_API_URL = 'http://localhost:3001/api/v1/participant'
 $env:REACT_APP_AUTH_URL = 'http://localhost:3001/api/v1'
+$env:REACT_APP_ADMIN_URL = 'http://localhost:3001/api/v1'
 npm ci
 npm start
 ```

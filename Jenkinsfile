@@ -43,14 +43,24 @@ pipeline {
             steps {
                 sh '''
                     mkdir -p .ci-cache/m2
-                    docker run --rm \
-                      --user "$(id -u):$(id -g)" \
-                      -e HOME=/tmp \
-                      -v "$PWD:/workspace" \
-                      -v "$PWD/.ci-cache/m2:/tmp/.m2" \
-                      -w /workspace \
-                      maven:3.9-eclipse-temurin-21 \
-                      mvn -B -ntp -Dmaven.repo.local=/tmp/.m2 clean verify
+                    if [ -n "${CI_AGENT_CONTAINER:-}" ]; then
+                      docker run --rm \
+                        --volumes-from "$CI_AGENT_CONTAINER" \
+                        --user "$(id -u):$(id -g)" \
+                        -e HOME=/tmp \
+                        -w "$PWD" \
+                        maven:3.9-eclipse-temurin-21 \
+                        mvn -B -ntp "-Dmaven.repo.local=$PWD/.ci-cache/m2" clean verify
+                    else
+                      docker run --rm \
+                        --user "$(id -u):$(id -g)" \
+                        -e HOME=/tmp \
+                        -v "$PWD:/workspace" \
+                        -v "$PWD/.ci-cache/m2:/tmp/.m2" \
+                        -w /workspace \
+                        maven:3.9-eclipse-temurin-21 \
+                        mvn -B -ntp -Dmaven.repo.local=/tmp/.m2 clean verify
+                    fi
                 '''
             }
             post {
@@ -64,14 +74,26 @@ pipeline {
             steps {
                 sh '''
                     mkdir -p .ci-cache/npm
-                    docker run --rm \
-                      --user "$(id -u):$(id -g)" \
-                      -e HOME=/tmp \
-                      -e CI=true \
-                      -v "$PWD:/workspace" \
-                      -w /workspace/Story-Front \
-                      node:20-alpine sh -lc \
-                      'npm ci --cache /workspace/.ci-cache/npm --no-audit --no-fund && npm test -- --watchAll=false --passWithNoTests && npm run build'
+                    if [ -n "${CI_AGENT_CONTAINER:-}" ]; then
+                      docker run --rm \
+                        --volumes-from "$CI_AGENT_CONTAINER" \
+                        --user "$(id -u):$(id -g)" \
+                        -e HOME=/tmp \
+                        -e CI=true \
+                        -e WORKSPACE="$PWD" \
+                        -w "$PWD/Story-Front" \
+                        node:20-alpine sh -lc \
+                        'npm ci --cache "$WORKSPACE/.ci-cache/npm" --no-audit --no-fund && npm test -- --watchAll=false --passWithNoTests && npm run build'
+                    else
+                      docker run --rm \
+                        --user "$(id -u):$(id -g)" \
+                        -e HOME=/tmp \
+                        -e CI=true \
+                        -v "$PWD:/workspace" \
+                        -w /workspace/Story-Front \
+                        node:20-alpine sh -lc \
+                        'npm ci --cache /workspace/.ci-cache/npm --no-audit --no-fund && npm test -- --watchAll=false --passWithNoTests && npm run build'
+                    fi
                 '''
             }
         }

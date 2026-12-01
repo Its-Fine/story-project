@@ -5,15 +5,17 @@ Spring Boot сервис на Java 21. Он обслуживает действ�
 
 ## Основные API
 
-| Путь | Назначение |
-|---|---|
-| `/api/v1/account` | профиль и изменение пароля |
-| `/api/v1/applications` | собственные заявки участника |
-| `/api/v1/works` | загрузка, чтение и удаление собственных работ |
-| `/api/v1/contests` | список конкурсов |
-| `/api/v1/event/status` | текущий статус приёма заявок |
+| Внешний путь через Gateway | Внутренний путь контроллера | Назначение |
+|---|---|---|
+| `/api/v1/participant/account` | `/api/v1/account` | профиль и изменение пароля |
+| `/api/v1/participant/applications` | `/api/v1/applications` | собственные заявки участника |
+| `/api/v1/participant/works` | `/api/v1/works` | загрузка, чтение и удаление собственных работ |
+| `/api/v1/participant/contests` | `/api/v1/contests` | список конкурсов |
+| `/api/v1/participant/event/status` | `/api/v1/event/status` | текущий статус приёма заявок |
 
-Административные маршруты находятся в соседнем сервисе `story-admin`.
+Nginx удаляет сегмент `/participant` перед передачей запроса в `story-back`.
+Неизвестные legacy-пути `/api/v1/**` Gateway отклоняет с 404. Административные
+маршруты находятся в соседнем сервисе `story-admin`.
 
 ## Где находится код
 

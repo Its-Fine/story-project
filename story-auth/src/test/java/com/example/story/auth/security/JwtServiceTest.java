@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.time.Duration;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -29,15 +30,18 @@ class JwtServiceTest {
         var user = new AuthUser();
         user.setEmail(JwtTokens.EMAIL);
         user.setRole("PARTICIPANT");
-        String access = jwt.generateAccessToken(user);
-        String refresh = jwt.generateRefreshToken(user);
+        UUID sessionId = UUID.randomUUID();
+        String access = jwt.generateAccessToken(user, sessionId);
+        String refresh = jwt.generateRefreshToken(user, sessionId);
 
         assertThat(jwt.isAccessTokenValid(access)).isTrue();
         assertThat(jwt.isRefreshTokenValid(access)).isFalse();
         assertThat(jwt.isAccessTokenValid(refresh)).isFalse();
         assertThat(jwt.isRefreshTokenValid(refresh)).isTrue();
         assertThat(jwt.extractAccessTokenSubject(access)).isEqualTo(JwtTokens.EMAIL);
+        assertThat(jwt.extractAccessTokenClaims(access).sessionId()).isEqualTo(sessionId);
         assertThat(jwt.extractRefreshTokenSubject(refresh)).isEqualTo(JwtTokens.EMAIL);
+        assertThat(jwt.extractRefreshTokenClaims(refresh).sessionId()).isEqualTo(sessionId);
         var parser = Jwts.parserBuilder().setSigningKey(JwtTokens.KEY).build();
         var accessClaims = parser.parseClaimsJws(access).getBody();
         var refreshClaims = parser.parseClaimsJws(refresh).getBody();

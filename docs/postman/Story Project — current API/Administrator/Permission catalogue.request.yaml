@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/access/permissions"
+method: GET
+order: 10000

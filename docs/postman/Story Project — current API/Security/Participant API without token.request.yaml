@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{participantBaseUrl}}/event/status"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Participant API without token returns 401', () => {
+        pm.response.to.have.status(401);
+      });
+order: 1000

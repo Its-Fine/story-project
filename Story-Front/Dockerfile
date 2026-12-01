@@ -5,7 +5,7 @@ ENV NODE_OPTIONS=--max-old-space-size=4096
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-ARG REACT_APP_API_URL=/api/v1
+ARG REACT_APP_API_URL=/api/v1/participant
 ARG REACT_APP_AUTH_URL=/api/v1
 ENV REACT_APP_API_URL=$REACT_APP_API_URL
 ENV REACT_APP_AUTH_URL=$REACT_APP_AUTH_URL

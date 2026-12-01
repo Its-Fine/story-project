@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.security.Key;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +25,10 @@ public class JwtService {
     }
 
     public String extractAccessTokenSubject(String token) {
+        return extractAccessTokenClaims(token).subject();
+    }
+
+    public AccessTokenClaims extractAccessTokenClaims(String token) {
         var parser = Jwts.parserBuilder()
                 .setSigningKey(getSigningKey())
                 .require("token_type", "ACCESS")
@@ -40,15 +45,26 @@ public class JwtService {
         if (subject == null || subject.isBlank() || expiration == null || !expiration.after(new Date())) {
             throw new MalformedJwtException("Token must have a subject and a future expiration");
         }
-        return subject;
+        String tokenId = claims.getId();
+        if (tokenId == null || tokenId.isBlank()) {
+            throw new MalformedJwtException("Access token must have a session id");
+        }
+        try {
+            return new AccessTokenClaims(subject, UUID.fromString(tokenId));
+        } catch (IllegalArgumentException exception) {
+            throw new MalformedJwtException("Invalid access session id", exception);
+        }
     }
 
     public boolean isTokenValid(String token) {
         try {
-            extractAccessTokenSubject(token);
+            extractAccessTokenClaims(token);
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
+    }
+
+    public record AccessTokenClaims(String subject, UUID sessionId) {
     }
 }

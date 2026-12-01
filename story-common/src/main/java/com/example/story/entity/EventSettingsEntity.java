@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -21,6 +22,10 @@ public class EventSettingsEntity {
 
     @Column(name = "applications_closed", nullable = false)
     private Boolean applicationsClosed = false;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)

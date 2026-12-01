@@ -1,0 +1,90 @@
+pipeline {
+    agent { label 'story-docker' }
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+        disableConcurrentBuilds()
+        skipDefaultCheckout(true)
+        timestamps()
+    }
+
+    environment {
+        CI_IMAGE_REPOSITORY = 'story-project'
+        CI_AGENT_CONTAINER = 'story-jenkins-agent'
+        CI_CACHE = '/home/jenkins/agent/.ci-cache'
+        IMAGE_TAG = "local-${BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Copy local source') {
+            steps {
+                deleteDir()
+                sh '''
+                    set -eu
+                    tar -C /workspace \
+                      --exclude=.git \
+                      --exclude='*/node_modules' \
+                      --exclude='*/target' \
+                      --exclude='*/build' \
+                      --exclude=.ci-cache \
+                      --exclude=Story-Data/.env \
+                      --exclude=jenkins/.env \
+                      --exclude='jenkins/agent_id_ed25519*' \
+                      -cf - . | tar -xf -
+                '''
+            }
+        }
+
+        stage('Backend verify') {
+            steps {
+                sh '''
+                    mkdir -p "$CI_CACHE/m2"
+                    docker run --rm \
+                      --volumes-from "$CI_AGENT_CONTAINER" \
+                      --user "$(id -u):$(id -g)" \
+                      -e HOME=/tmp \
+                      -w "$WORKSPACE" \
+                      maven:3.9-eclipse-temurin-21 \
+                      mvn -B -ntp "-Dmaven.repo.local=$CI_CACHE/m2" clean verify
+                '''
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('Frontend verify') {
+            steps {
+                sh '''
+                    mkdir -p "$CI_CACHE/npm"
+                    docker run --rm \
+                      --volumes-from "$CI_AGENT_CONTAINER" \
+                      --user "$(id -u):$(id -g)" \
+                      -e HOME=/tmp \
+                      -e CI=true \
+                      -e CI_CACHE="$CI_CACHE" \
+                      -w "$WORKSPACE/Story-Front" \
+                      node:20-alpine sh -lc \
+                      'npm ci --cache "$CI_CACHE/npm" --no-audit --no-fund && npm test -- --watchAll=false --passWithNoTests && npm run build'
+                '''
+            }
+        }
+
+        stage('Build local images') {
+            steps {
+                sh 'chmod +x ci/build-images.sh && ci/build-images.sh "$CI_IMAGE_REPOSITORY" "$IMAGE_TAG"'
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts allowEmptyArchive: true,
+                artifacts: '**/target/surefire-reports/**,Story-Front/build/**',
+                fingerprint: true
+            cleanWs(deleteDirs: true, disableDeferredWipeout: true)
+        }
+    }
+}

@@ -9,8 +9,8 @@ tail_lines="${STORY_LOG_TAIL:-100}"
 follow="${STORY_LOG_FOLLOW:-false}"
 
 case "$command_name" in
-  init-env|check-config|status|logs|restart|update) ;;
-  *) echo "Usage: $0 {init-env|check-config|status|logs|restart|update} [service]" >&2; exit 2 ;;
+  init-env|check-config|start|status|logs|restart|update) ;;
+  *) echo "Usage: $0 {init-env|check-config|start|status|logs|restart|update} [service]" >&2; exit 2 ;;
 esac
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -138,6 +138,20 @@ case "$command_name" in
     check_config
     compose config --quiet
     echo 'Configuration is complete and Docker Compose accepted it.'
+    ;;
+  start)
+    check_config
+    start_args=(up --detach)
+    [[ -n "$service" ]] && start_args+=("$service")
+    compose "${start_args[@]}"
+    if [[ -n "$service" ]]; then
+      wait_service_ready "$service"
+    else
+      for service_name in postgresql minio story-auth story-back story-admin frontend; do
+        wait_service_ready "$service_name"
+      done
+    fi
+    compose ps
     ;;
   status)
     check_config

@@ -7,13 +7,15 @@ import { AdminPage } from './pages/AdminPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Header } from './components/Layout/Header';
 import { LanguageSwitcher } from './components/Layout/LanguageSwitcher';
+import { Notification } from './components/UI/Notification';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { LanguageProvider } from './contexts/LanguageContext';
+import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import './styles/global.scss';
 import { adminPermissions } from './utils/access';
 
 const AppContent = () => {
-  const { role, initialized } = useAuth();
+  const { role, initialized, sessionExpired, dismissSessionExpired } = useAuth();
+  const { t } = useLanguage();
   const location = useLocation();
 
   if (!initialized) {
@@ -22,6 +24,13 @@ const AppContent = () => {
 
   return (
     <>
+      <Notification
+        message={t('Сессия истекла. Войдите снова.')}
+        type="error"
+        isVisible={sessionExpired}
+        onClose={dismissSessionExpired}
+        duration={10000}
+      />
       <LanguageSwitcher />
       {role && location.pathname !== '/' && location.pathname !== '/profile' && <Header role={role} />}
       <Routes>

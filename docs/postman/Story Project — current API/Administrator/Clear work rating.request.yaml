@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/works/{{workId}}/rating"
+method: DELETE
+order: 20000

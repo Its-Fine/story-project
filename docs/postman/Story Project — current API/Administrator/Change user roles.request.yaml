@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/users/{{userId}}/roles"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "currentPassword": "{{adminPassword}}",
+      "roles": ["PARTICIPANT", "ADMIN"]
+    }
+order: 5000

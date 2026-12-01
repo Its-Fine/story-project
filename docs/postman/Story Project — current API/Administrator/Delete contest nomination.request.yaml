@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/contests/{{contestId}}"
+method: DELETE
+order: 9000

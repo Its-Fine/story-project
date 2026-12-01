@@ -101,6 +101,7 @@ class AdminUsersServiceTest {
 
         verify(users).save(participant);
         verify(users).auditSecurityChange(1L, 2L, "banned", false, true);
+        verify(users).revokeActiveAuthSessions(2L, "USER_BANNED");
     }
 
     @Test

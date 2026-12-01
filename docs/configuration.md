@@ -26,7 +26,7 @@ $bytes = New-Object byte[] 48
 [Convert]::ToBase64String($bytes)
 ```
 
-Оба backend-сервиса должны получать один и тот же `STORY_JWT_SECRET`. При его
+Все три Java-сервиса должны получать один и тот же `STORY_JWT_SECRET`. При его
 отсутствии, неправильном Base64 или слишком коротком ключе запуск завершается
 ошибкой конфигурации до обслуживания запросов.
 
@@ -87,9 +87,12 @@ docker compose up -d --force-recreate story-back
 
 ## Настройки без изменения исходников
 
-- В production frontend по умолчанию обращается к относительному пути
-  `/api/v1` через Nginx Gateway. Для standalone `npm start` локальные URL
-  задаются в `Story-Front/.env.development`; не переносите их в production.
+- В production frontend использует относительные same-origin пути Gateway:
+  `/api/v1/auth/**`, `/api/v1/admin/**`, `/api/v1/reports/**` и
+  `/api/v1/participant/**`. Для `npm start` файл `Story-Front/.env.development`
+  указывает на контейнерный Gateway на `http://localhost:3001`; прямые порты
+  Java-сервисов с хоста недоступны. Эти localhost-значения не переносятся в
+  production.
 - Порт публикации frontend на хосте задаёт `STORY_FRONTEND_HOST_PORT`;
   порты PostgreSQL и MinIO — `STORY_POSTGRES_HOST_PORT`,
   `STORY_MINIO_API_HOST_PORT` и `STORY_MINIO_CONSOLE_HOST_PORT`.

@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/users/count"
+method: GET
+order: 1000
