@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/access/roles"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "CURATOR",
+      "description": "Can review applications",
+      "permissions": ["application:read:any", "work:read:any"]
+    }
+order: 12000

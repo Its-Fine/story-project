@@ -4,6 +4,24 @@
 развёртывание. Обычная сборка ветки или Pull Request ничего не публикует и не
 подключается к серверу.
 
+## Локальный Jenkins controller
+
+Для Windows с Docker Desktop подготовлен воспроизводимый controller:
+
+```powershell
+.\jenkins\setup.ps1
+```
+
+После запуска Jenkins доступен по адресу <http://localhost:8081/>. Случайный
+пароль локального администратора хранится в игнорируемом файле `jenkins/.env`.
+Configuration as Code автоматически создаёт задачи `story-project-main` и
+`story-maintenance`.
+
+Controller намеренно не подключён к Docker socket и имеет `0` executors. Для
+реальных сборок подключите отдельный доверенный Linux-agent с меткой
+`story-docker`. Это не даёт веб-контроллеру прямой административный доступ к
+компьютеру. Подробности находятся в [jenkins/README.md](../jenkins/README.md).
+
 ## Что требуется от Jenkins
 
 Jenkins-agent должен работать на Linux и иметь Git, Docker Engine и Docker
@@ -89,8 +107,9 @@ PostgreSQL и MinIO не удаляются.
 
 ## Что ещё нужно проверить на реальном Jenkins
 
-Конфигурация не запускалась на вашем Jenkins и не публиковала образы, потому что
-адрес registry, сервер и Credentials пока не предоставлены. Перед первым
+Локальный Jenkins controller успешно запущен и создал обе задачи через
+Configuration as Code. Pipeline пока не запускался на Docker-agent и не публиковал
+образы, потому что agent, адрес registry, сервер и Credentials не предоставлены. Перед первым
 production deploy нужно проверить pipeline на тестовом registry и тестовом
 Docker-хосте, затем зафиксировать успешный SHA и результат отката на предыдущий
 тег.

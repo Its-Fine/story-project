@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/access/roles"
+method: GET
+order: 11000

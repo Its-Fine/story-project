@@ -53,6 +53,7 @@ public class UsersService {
         if (!passwordEncoder.matches(dto.getCurrentPassword(), user.getPassword())) throw new RuntimeException("Wrong password");
 
         user.setPassword(passwordEncoder.encode(dto.getNewPassword()));
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
+        userRepository.revokeActiveAuthSessions(user.getId(), "PASSWORD_CHANGED");
     }
 }

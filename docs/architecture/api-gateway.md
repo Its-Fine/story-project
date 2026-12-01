@@ -12,7 +12,10 @@
 | `/api/v1/admin/**` | `story-admin:8002` | ADMIN |
 | `/api/v1/reports/**` | `story-admin:8002` | ADMIN |
 | `/api/v1/participant/**` | `story-back:8000`, с удалением `/participant` | authenticated participant API |
-| `/api/v1/**` | `story-back:8000` | временная совместимость frontend |
+| прочие `/api/v1/**` | ответ 404 от Nginx | неизвестные и устаревшие маршруты |
+| `/docs/auth/openapi.json` | `story-auth:8001/v3/api-docs` | контракт auth API |
+| `/docs/back/openapi.json` | `story-back:8000/v3/api-docs` | контракт participant API |
+| `/docs/admin/openapi.json` | `story-admin:8002/v3/api-docs` | контракт admin API |
 
 Проверки ролей остаются внутри сервисов. Nginx выбирает upstream, но не считается
 источником авторизации и не заменяет JWT, проверку ban или ownership.
@@ -31,7 +34,7 @@ proxy/Ingress; production Origin и cookie Secure задаются через `.
 
 ## Совместимость
 
-Frontend продолжает использовать `/api/v1/**`. Новые participant-маршруты можно
-переводить на `/api/v1/participant/**` постепенно. После завершения перехода
-legacy catch-all удаляется отдельным изменением, иначе старые клиенты внезапно
-перестанут работать.
+Frontend и Postman используют `/api/v1/participant/**` для account, contests,
+event, applications и works. Legacy catch-all удалён: неизвестные пути
+`/api/v1/**` завершаются ответом 404 и не попадают в `story-back`. Внутренние
+контроллеры Java сохраняют прежние пути; префикс удаляется только на Gateway.

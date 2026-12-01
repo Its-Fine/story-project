@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/logout-all"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Logout from all devices returns 200', () => {
+        pm.response.to.have.status(200);
+      });
+      if (pm.response.code === 200) {
+        pm.collectionVariables.unset('accessToken');
+      }
+order: 6500

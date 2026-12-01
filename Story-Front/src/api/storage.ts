@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './client';
+import { PARTICIPANT_BASE_URL } from './client';
 
 export interface WorkUploadResponse {
   workId: number;
@@ -14,7 +14,7 @@ export const storageApi = {
   ): Promise<WorkUploadResponse> => {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      const url = `${API_BASE_URL}/works?appId=${encodeURIComponent(appId)}`;
+      const url = `${PARTICIPANT_BASE_URL}/works?appId=${encodeURIComponent(appId)}`;
 
       xhr.upload.addEventListener('progress', (e) => {
         if (e.lengthComputable && onProgress) {

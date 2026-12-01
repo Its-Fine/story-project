@@ -1,0 +1,21 @@
+$kind: collection
+description: Актуальные запросы через Nginx Gateway. Источник истины — контроллеры и DTO репозитория.
+variables:
+  baseUrl: http://localhost:3000/api/v1
+  participantBaseUrl: http://localhost:3000/api/v1/participant
+  email: test@example.com
+  password: TestPassword123
+  newPassword: NewPassword123
+  adminEmail: admin@example.com
+  adminPassword: ""
+  accessToken: ""
+  userId: "1"
+  contestId: "1"
+  appId: "1"
+  workId: "1"
+auth:
+  - id: 33914c30-3f3b-47a6-8bfd-91a7f75e8498
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{accessToken}}"

@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/contests/{{contestId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "Updated nomination",
+      "description": "Updated description",
+      "startAge": 6,
+      "endAge": 18
+    }
+order: 8000

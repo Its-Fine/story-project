@@ -2,8 +2,14 @@
 .github
 .idea
 .trash
+.ci-cache
 .env
 **/.env
+jenkins/agent_id_ed25519
+jenkins/agent_id_ed25519.pub
+jenkins/agent_host_ed25519_key
+jenkins/agent_host_ed25519_key.pub
+jenkins/agent_known_hosts
 **/target
 **/node_modules
 Story-Front/build

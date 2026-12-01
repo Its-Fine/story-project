@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/applications/{{appId}}/status"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "status": "ACCEPTED",
+      "rejectionReason": null
+    }
+order: 16000

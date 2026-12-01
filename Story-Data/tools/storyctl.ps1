@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0, Mandatory = $true)]
-    [ValidateSet('init-env', 'check-config', 'status', 'logs', 'restart', 'update')]
+    [ValidateSet('init-env', 'check-config', 'start', 'status', 'logs', 'restart', 'update')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -189,6 +189,20 @@ switch ($Command) {
         Assert-EnvironmentConfiguration
         Invoke-Compose @('config', '--quiet')
         Write-Host 'Configuration is complete and Docker Compose accepted it.'
+    }
+    'start' {
+        Assert-EnvironmentConfiguration
+        $arguments = @('up', '--detach')
+        if ($Service) { $arguments += $Service }
+        Invoke-Compose $arguments
+        if ($Service) {
+            Wait-ServiceReady $Service
+        } else {
+            foreach ($serviceName in @('postgresql', 'minio', 'story-auth', 'story-back', 'story-admin', 'frontend')) {
+                Wait-ServiceReady $serviceName
+            }
+        }
+        Invoke-Compose @('ps')
     }
     'status' {
         Assert-EnvironmentConfiguration

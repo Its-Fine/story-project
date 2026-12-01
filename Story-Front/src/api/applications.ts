@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { apiClient, PARTICIPANT_BASE_URL } from './client';
 
 export interface Application {
   appId: number;
@@ -41,10 +41,6 @@ export interface ApplicationMemberUpdate {
   birthDate: string;
 }
 
-export interface ApplicationsResponse {
-  results: Application[];
-}
-
 export interface Contest {
   conId: number;
   name: string;
@@ -64,24 +60,6 @@ export interface SendApplicationRequest {
   isCurator: boolean;
 }
 
-export interface ApproveApplicationsRequest {
-  application_ids: number[];
-}
-
-export interface RejectApplicationRequest {
-  application_id: number;
-  rejection_reason: string;
-}
-
-export interface DeleteApplicationRequest {
-  application_id: number;
-}
-
-export interface RateApplicationRequest {
-  application_id: number;
-  rates: any;
-}
-
 export interface UpdateApplicationRequest {
   name: string;
   description: string;
@@ -91,16 +69,13 @@ export interface UpdateApplicationRequest {
   members?: ApplicationMemberUpdate[];
 }
 
-export interface UpdateApplicationResponse {
-  link_to_file: string;
-}
-
 export const applicationsApi = {
   getContests: (token: string) =>
     apiClient<Contest[]>({
       api: '/contests/all',
       method: 'GET',
       token,
+      baseUrl: PARTICIPANT_BASE_URL,
     }),
 
   createApplication: (data: SendApplicationRequest, contestId: string, token: string) =>
@@ -109,27 +84,7 @@ export const applicationsApi = {
       method: 'POST',
       values: data,
       token,
-    }),
-
-  getAllPending: (contestId: string, token: string) =>
-    apiClient<ApplicationsResponse>({
-      api: '/applications/all/pending',
-      method: 'GET',
-      token,
-      customHeaders: {
-        'X-Contest-Id': contestId,
-      },
-    }),
-
-  approveApplications: (data: ApproveApplicationsRequest, contestId: string, token: string) =>
-    apiClient({
-      api: '/applications/approve',
-      method: 'PUT',
-      values: data,
-      token,
-      customHeaders: {
-        'X-Contest-Id': contestId,
-      },
+      baseUrl: PARTICIPANT_BASE_URL,
     }),
 
   deleteApplication: (appId: number, token: string) =>
@@ -137,50 +92,7 @@ export const applicationsApi = {
       api: `/applications/${appId}`,
       method: 'DELETE',
       token,
-    }),
-
-  rateApplication: (data: RateApplicationRequest, contestId: string, token: string) =>
-    apiClient({
-      api: '/applications/rate',
-      method: 'POST',
-      values: data,
-      token,
-      customHeaders: {
-        'X-Contest-Id': contestId,
-      },
-    }),
-
-  updateRate: (data: RateApplicationRequest, contestId: string, token: string) =>
-    apiClient({
-      api: '/applications/rate/update',
-      method: 'PATCH',
-      values: data,
-      token,
-      customHeaders: {
-        'X-Contest-Id': contestId,
-      },
-    }),
-
-  rejectApplication: (data: RejectApplicationRequest, contestId: string, token: string) =>
-    apiClient({
-      api: '/applications/reject',
-      method: 'PATCH',
-      values: data,
-      token,
-      customHeaders: {
-        'X-Contest-Id': contestId,
-      },
-    }),
-
-  sendApplication: (data: SendApplicationRequest, contestId: string, token: string) =>
-    apiClient({
-      api: '/applications/send',
-      method: 'POST',
-      values: data,
-      token,
-      customHeaders: {
-        'X-Contest-Id': contestId,
-      },
+      baseUrl: PARTICIPANT_BASE_URL,
     }),
 
   updateApplication: (appId: number, data: UpdateApplicationRequest, token: string) =>
@@ -189,6 +101,7 @@ export const applicationsApi = {
       method: 'PUT',
       values: data,
       token,
+      baseUrl: PARTICIPANT_BASE_URL,
     }),
 
   getUserApplications: (token: string) =>
@@ -196,35 +109,7 @@ export const applicationsApi = {
       api: '/applications',
       method: 'GET',
       token,
+      baseUrl: PARTICIPANT_BASE_URL,
     }),
 
-  getAllAccepted: (contestId: string, token: string) =>
-    apiClient<ApplicationsResponse>({
-      api: '/applications/all/accepted',
-      method: 'GET',
-      token,
-      customHeaders: {
-        'X-Contest-Id': contestId,
-      },
-    }),
-
-  getAllRated: (contestId: string, token: string) =>
-    apiClient<any[]>({
-      api: '/applications/all/rate',
-      method: 'GET',
-      token,
-      customHeaders: {
-        'X-Contest-Id': contestId,
-      },
-    }),
-
-  getStats: (contestId: string, token: string) =>
-    apiClient({
-      api: '/applications/all/stats',
-      method: 'GET',
-      token,
-      customHeaders: {
-        'X-Contest-Id': contestId,
-      },
-    }),
 };

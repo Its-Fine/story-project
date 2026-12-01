@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/me"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Current user returns 200', () => {
+        pm.response.to.have.status(200);
+      });
+      pm.test('Identity and permissions are returned', () => {
+        const body = pm.response.json();
+        pm.expect(body.email).to.be.a('string').and.not.empty;
+        pm.expect(body.roles).to.be.an('array');
+        pm.expect(body.permissions).to.be.an('array');
+      });
+order: 4000

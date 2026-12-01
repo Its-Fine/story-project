@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{participantBaseUrl}}/works/{{workId}}"
+method: DELETE
+order: 15000

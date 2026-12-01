@@ -29,6 +29,8 @@ export interface AuthResponse {
 export interface MeResponse {
   email: string;
   role: string;
+  roles: string[];
+  permissions: string[];
 }
 
 const AUTH_OPTIONS = { baseUrl: AUTH_BASE_URL, withCredentials: true };
@@ -40,8 +42,11 @@ export const authApi = {
   register: (data: RegisterRequest) => apiClient<AuthResponse>({
     api: '/auth/signup', method: 'POST', values: data, ...AUTH_OPTIONS,
   }),
-  logout: (token: string) => apiClient({
-    api: '/auth/logout', method: 'POST', token, ...AUTH_OPTIONS,
+  logout: () => apiClient({
+    api: '/auth/logout', method: 'POST', ...AUTH_OPTIONS,
+  }),
+  logoutAll: (token: string) => apiClient({
+    api: '/auth/logout-all', method: 'POST', token, ...AUTH_OPTIONS,
   }),
   resetPassword: (data: ResetPasswordRequest, token: string) => apiClient({
     api: '/auth/reset', method: 'PUT', values: data, token, ...AUTH_OPTIONS,

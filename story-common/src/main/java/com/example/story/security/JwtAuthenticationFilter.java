@@ -31,27 +31,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
-            String email = null;
+            JwtService.AccessTokenClaims claims = null;
             try {
-                email = jwtService.extractAccessTokenSubject(header.substring(7));
-            } catch (JwtException | IllegalArgumentException ignored) {
+                claims = jwtService.extractAccessTokenClaims(header.substring(7));
+            } catch (JwtException | IllegalArgumentException exception) {
                 // Leave invalid credentials unauthenticated; protected routes return 401.
             }
-            if (email != null) {
-                userRepository.findByEmail(email)
-                        .filter(user -> !Boolean.TRUE.equals(user.getBanned()))
-                        .ifPresent(user -> {
+            if (claims != null && !userRepository.isAuthSessionRevokedOrExpired(claims.sessionId())) {
+                userRepository.findByEmail(claims.subject())
+                        .filter(currentUser -> !Boolean.TRUE.equals(currentUser.getBanned()))
+                        .ifPresent(currentUser -> {
                             var authorities = new ArrayList<SimpleGrantedAuthority>();
-                            userRepository.findRoleNamesByEmail(user.getEmail()).stream()
+                            userRepository.findRoleNamesByEmail(currentUser.getEmail()).stream()
                                     .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
                                     .forEach(authorities::add);
-                            userRepository.findPermissionNamesByEmail(user.getEmail()).stream()
+                            userRepository.findPermissionNamesByEmail(currentUser.getEmail()).stream()
                                     .map(SimpleGrantedAuthority::new)
                                     .forEach(authorities::add);
                             if (authorities.isEmpty()) {
                                 return;
                             }
-                            var details = User.withUsername(user.getEmail())
+                            var details = User.withUsername(currentUser.getEmail())
                                     .password("")
                                     .authorities(authorities)
                                     .build();

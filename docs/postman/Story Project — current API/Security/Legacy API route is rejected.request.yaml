@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/event/status"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Legacy API route returns 404', () => {
+        pm.response.to.have.status(404);
+      });
+order: 3000

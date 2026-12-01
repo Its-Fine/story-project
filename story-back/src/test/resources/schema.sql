@@ -20,6 +20,14 @@ CREATE TABLE IF NOT EXISTS role_permissions (
     PRIMARY KEY (role_name, permission_name)
 );
 
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    id UUID PRIMARY KEY,
+    user_id BIGINT,
+    revoked_at TIMESTAMP WITH TIME ZONE,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    revocation_reason VARCHAR(40)
+);
+
 INSERT INTO roles (name, description) VALUES
     ('PARTICIPANT', 'Contest participant'),
     ('ADMIN', 'Full application administrator');

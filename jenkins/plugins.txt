@@ -1,0 +1,12 @@
+configuration-as-code
+credentials-binding
+git
+job-dsl
+junit
+matrix-auth
+pipeline-stage-view
+ssh-agent
+ssh-slaves
+timestamper
+workflow-aggregator
+ws-cleanup

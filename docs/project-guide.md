@@ -13,9 +13,13 @@ Kubernetes для текущего развёртывания на одном с
 Браузер
   → frontend / Nginx на порту 3000
       → /api/v1/auth/*                 → story-auth
-      → /api/v1/admin/* и /reports/*   → story-admin
-      → остальные /api/v1/*            → story-back
-          → PostgreSQL и MinIO
+      → /api/v1/admin/*                → story-admin
+      → /api/v1/reports/*              → story-admin
+      → /api/v1/participant/*          → story-back
+      → остальные /api/v1/*            → 404 от Nginx
+
+Java-сервисы → PostgreSQL
+story-back и story-admin → MinIO
 ```
 
 Порты Java-сервисов 8000–8002 доступны только внутри Docker. Наружу открывается
@@ -37,13 +41,19 @@ Kubernetes для текущего развёртывания на одном с
 | `Story-Data/tools` | утилиты запуска, логов, обновления и SSH |
 | `Jenkinsfile` и `ci` | автоматическая проверка и развёртывание |
 | `TASKS.md` | актуальный план разработки |
+| `docs/postman` | актуальная коллекция запросов и инструкция Postman |
+| `docs/openapi.md` | адреса машинно-читаемых спецификаций API |
 
 ## Кто за что отвечает
 
 ### story-auth
 
-Работает с учётными данными и выдаёт токены. Он не обрабатывает заявки, работы
-или административную модерацию.
+Работает с учётными данными и выдаёт токены. Refresh-токены связаны с
+серверными сессиями: хеш токена хранится в БД, refresh выполняет ротацию, а
+logout немедленно отзывает связанную сессию и access-токен во всех API.
+`POST /api/v1/auth/logout-all` завершает все сессии пользователя. Смена пароля
+и блокировка пользователя также отзывают активные сессии. Сервис не обрабатывает
+заявки, работы или административную модерацию.
 
 ### story-back
 
@@ -70,7 +80,10 @@ Kubernetes для текущего развёртывания на одном с
 ```powershell
 # Первый запуск
 .\Story-Data\tools\storyctl.ps1 init-env
-.\Story-Data\tools\storyctl.ps1 start
+.\Story-Data\tools\storyctl.ps1 check-config
+Set-Location .\Story-Data
+docker compose up -d --build
+Set-Location ..
 
 # Проверка состояния и логов
 .\Story-Data\tools\storyctl.ps1 status
@@ -86,4 +99,5 @@ npm run build
 ```
 
 Подробности конфигурации находятся в `docs/configuration.md`, а порядок безопасного
-обновления сервера — в `docs/maintenance.md` и `docs/ci-cd.md`.
+обновления сервера — в `docs/maintenance.md` и `docs/ci-cd.md`. Проверка API через
+Gateway описана в `docs/postman/README.md`.

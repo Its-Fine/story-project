@@ -38,6 +38,7 @@ Java-сервисы не публикуются наружу. Браузер о�
 ## Повседневные команды
 
 ```powershell
+.\Story-Data\tools\storyctl.ps1 start
 .\Story-Data\tools\storyctl.ps1 status
 .\Story-Data\tools\storyctl.ps1 logs
 .\Story-Data\tools\storyctl.ps1 logs story-back

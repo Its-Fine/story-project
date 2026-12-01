@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 @Repository
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
@@ -56,6 +57,14 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query(value = "SELECT name FROM roles ORDER BY name", nativeQuery = true)
     List<String> findAllRoleNames();
 
+    @Query(value = """
+            SELECT CASE WHEN COUNT(*) > 0 THEN TRUE ELSE FALSE END
+            FROM auth_sessions
+            WHERE id = :sessionId
+              AND (revoked_at IS NOT NULL OR expires_at <= CURRENT_TIMESTAMP)
+            """, nativeQuery = true)
+    boolean isAuthSessionRevokedOrExpired(@Param("sessionId") UUID sessionId);
+
     @Query(value = "SELECT COUNT(*) FROM user_roles WHERE role_name = :roleName", nativeQuery = true)
     long countUsersWithRole(@Param("roleName") String roleName);
 
@@ -84,4 +93,26 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
                          @Param("targetId") Long targetId,
                          @Param("previousRoles") String previousRoles,
                          @Param("newRoles") String newRoles);
+
+    @Modifying
+    @Transactional
+    @Query(value = """
+            INSERT INTO user_security_audit
+                (actor_user_id, target_user_id, setting_name, previous_value, new_value)
+            VALUES (:actorId, :targetId, :settingName, :previousValue, :newValue)
+            """, nativeQuery = true)
+    void auditSecurityChange(@Param("actorId") Long actorId,
+                             @Param("targetId") Long targetId,
+                             @Param("settingName") String settingName,
+                             @Param("previousValue") boolean previousValue,
+                             @Param("newValue") boolean newValue);
+
+    @Modifying
+    @Transactional
+    @Query(value = """
+            UPDATE auth_sessions
+            SET revoked_at = CURRENT_TIMESTAMP, revocation_reason = :reason
+            WHERE user_id = :userId AND revoked_at IS NULL
+            """, nativeQuery = true)
+    int revokeActiveAuthSessions(@Param("userId") Long userId, @Param("reason") String reason);
 }

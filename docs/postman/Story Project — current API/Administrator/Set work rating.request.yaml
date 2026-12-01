@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/works/{{workId}}/rating"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "rate": 87
+    }
+order: 19000

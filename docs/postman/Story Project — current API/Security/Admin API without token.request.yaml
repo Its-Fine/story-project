@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/admin/applications?count=1&page=0"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Admin API without token returns 401', () => {
+        pm.response.to.have.status(401);
+      });
+order: 2000

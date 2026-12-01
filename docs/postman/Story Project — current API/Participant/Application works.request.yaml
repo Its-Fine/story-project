@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{participantBaseUrl}}/works?appId={{appId}}"
+method: GET
+order: 12000

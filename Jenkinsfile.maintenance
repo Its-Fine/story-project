@@ -1,0 +1,111 @@
+pipeline {
+    agent { label 'story-docker' }
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '50'))
+        disableConcurrentBuilds()
+        skipDefaultCheckout(true)
+        timestamps()
+    }
+
+    parameters {
+        choice(
+            name: 'OPERATION',
+            choices: ['status', 'start', 'logs', 'restart', 'update', 'check-config'],
+            description: 'Операция storyctl, которую нужно выполнить.'
+        )
+        choice(
+            name: 'SERVICE',
+            choices: ['all', 'frontend', 'story-auth', 'story-back', 'story-admin', 'postgresql', 'minio', 'minio-init'],
+            description: 'Для status/check-config не используется. restart/update разрешены только для приложений.'
+        )
+        string(
+            name: 'LOG_TAIL',
+            defaultValue: '100',
+            description: 'Количество последних строк для операции logs (1–2000).'
+        )
+    }
+
+    stages {
+        stage('Copy local source') {
+            steps {
+                deleteDir()
+                sh '''
+                    set -eu
+                    tar -C /workspace \
+                      --exclude=.git \
+                      --exclude='*/node_modules' \
+                      --exclude='*/target' \
+                      --exclude='*/build' \
+                      --exclude=.ci-cache \
+                      --exclude=Story-Data/.env \
+                      --exclude=jenkins/.env \
+                      --exclude='jenkins/agent_id_ed25519*' \
+                      --exclude='jenkins/agent_host_ed25519_key*' \
+                      -cf - . | tar -xf -
+                '''
+            }
+        }
+
+        stage('Validate request') {
+            steps {
+                script {
+                    def operation = params.OPERATION?.trim() ?: 'status'
+                    def service = params.SERVICE?.trim() ?: 'all'
+                    def logTail = params.LOG_TAIL?.trim() ?: '100'
+                    if (!(logTail ==~ /\d+/) || logTail.toInteger() < 1 || logTail.toInteger() > 2000) {
+                        error('LOG_TAIL must be an integer from 1 to 2000')
+                    }
+
+                    def applicationServices = ['frontend', 'story-auth', 'story-back', 'story-admin']
+                    if (['restart', 'update'].contains(operation) && !applicationServices.contains(service)) {
+                        error('restart and update require one application service: frontend, story-auth, story-back or story-admin')
+                    }
+
+                    env.SELECTED_OPERATION = operation
+                    env.SELECTED_SERVICE = service == 'all' ? '' : service
+                    env.SELECTED_LOG_TAIL = logTail
+                }
+            }
+        }
+
+        stage('Operator approval') {
+            when {
+                beforeInput true
+                expression {
+                    ['restart', 'update'].contains(params.OPERATION?.trim() ?: 'status')
+                }
+            }
+            input {
+                message 'Выполнить выбранную операцию над сервисом?'
+                ok 'Выполнить'
+                submitterParameter 'APPROVED_BY'
+            }
+            steps {
+                echo "Operation approved by ${env.APPROVED_BY ?: 'Jenkins user'}."
+            }
+        }
+
+        stage('Run maintenance command') {
+            steps {
+                withCredentials([file(credentialsId: 'story-production-env', variable: 'STORY_ENV_FILE')]) {
+                    sh '''
+                        set -eu
+                        export STORY_ENV_FILE
+                        export STORY_LOG_TAIL="$SELECTED_LOG_TAIL"
+                        bash ./Story-Data/tools/storyctl.sh "$SELECTED_OPERATION" "${SELECTED_SERVICE:-}"
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Maintenance command completed successfully.'
+        }
+        failure {
+            echo 'Maintenance command failed. Review this build console; running containers and volumes are not deleted.'
+        }
+    }
+}

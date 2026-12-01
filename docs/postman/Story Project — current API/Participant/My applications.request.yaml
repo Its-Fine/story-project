@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{participantBaseUrl}}/applications"
+method: GET
+order: 6000

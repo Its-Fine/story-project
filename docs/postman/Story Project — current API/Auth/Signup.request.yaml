@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/signup"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "{{email}}",
+      "password": "{{password}}",
+      "password_again": "{{password}}",
+      "first_name": "Test",
+      "last_name": "User",
+      "birth_date": "2000-01-01",
+      "consent": true,
+      "parent_consent": false
+    }
+auth:
+  type: noauth
+order: 1000

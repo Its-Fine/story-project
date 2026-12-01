@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{participantBaseUrl}}/account/data"
+method: GET
+order: 1000

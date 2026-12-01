@@ -8,6 +8,7 @@ import io.jsonwebtoken.security.Keys;
 
 import java.security.Key;
 import java.util.Date;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 public final class JwtTokens {
@@ -15,11 +16,12 @@ public final class JwtTokens {
     public static final String SECRET = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
     public static final Key KEY = Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET));
     public static final String EMAIL = "security-test@example.com";
+    public static final UUID SESSION_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
 
     private JwtTokens() {}
 
     public static JwtBuilder builder(String type) {
-        return Jwts.builder().setSubject(EMAIL).claim("token_type", type)
+        return Jwts.builder().setId(SESSION_ID.toString()).setSubject(EMAIL).claim("token_type", type)
                 .setExpiration(new Date(System.currentTimeMillis() + 300_000));
     }
 
@@ -46,6 +48,7 @@ public final class JwtTokens {
                 builder(type).signWith(Keys.secretKeyFor(SignatureAlgorithm.HS256)).compact(),
                 builder(type).compact()
         )), Stream.of(null, "", "not.a.jwt", sign(builder(null)), sign(builder("UNKNOWN")),
-                sign(builder("access")), sign(builder("ACCESS").claim("token_type", 123))));
+                sign(builder("access")), sign(builder("ACCESS").claim("token_type", 123)),
+                sign(builder("ACCESS").setId(null)), sign(builder("REFRESH").setId(null))));
     }
 }
