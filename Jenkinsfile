@@ -135,6 +135,7 @@ pipeline {
 
         stage('Production approval') {
             when {
+                beforeInput true
                 allOf {
                     branch 'main'
                     expression { params.DEPLOY_TO_PRODUCTION }
@@ -189,3 +190,4 @@ pipeline {
         }
     }
 }
+
