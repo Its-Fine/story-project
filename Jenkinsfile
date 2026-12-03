@@ -1,5 +1,5 @@
 pipeline {
-    agent any
+    agent { label 'story-docker' }
 
     options {
         buildDiscarder(logRotator(numToKeepStr: '30'))
