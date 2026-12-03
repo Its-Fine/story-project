@@ -61,6 +61,18 @@ public class StoryAuthProperties {
         @NotBlank
         private String sameSite;
 
+        public String getSameSite() {
+            if (sameSite == null) {
+                return null;
+            }
+            return switch (sameSite.toLowerCase()) {
+                case "strict" -> "Strict";
+                case "lax" -> "Lax";
+                case "none" -> "None";
+                default -> sameSite;
+            };
+        }
+
         @AssertTrue(message = "story.cookie.same-site must be Strict, Lax or None; None requires Secure=true")
         public boolean isSameSiteValid() {
             if (sameSite == null || sameSite.isBlank()) {

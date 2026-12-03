@@ -239,6 +239,9 @@ class AuthSecurityIntegrationTest {
                         .content(LOGIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("access_token").isString())
+                .andExpect(jsonPath("refresh_token").doesNotExist())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(header().string(HttpHeaders.PRAGMA, "no-cache"))
                 .andExpect(cookie().httpOnly("refreshToken", true))
                 .andExpect(cookie().sameSite("refreshToken", "Lax"))
                 .andReturn();
@@ -256,6 +259,8 @@ class AuthSecurityIntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("access_token").isString())
+                .andExpect(jsonPath("refresh_token").doesNotExist())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(cookie().httpOnly("refreshToken", true));
 
         mvc.perform(post("/api/v1/auth/logout")

@@ -5,6 +5,7 @@ import { Notification } from '../../components/UI/Notification';
 import { applicationsApi, Contest } from '../../api/applications';
 import { usersApi } from '../../api/users';
 import { storageApi } from '../../api/storage';
+import { getAccessToken } from '../../api/client';
 import { useLanguage } from '../../contexts/LanguageContext';
 import css from './index.module.scss';
 
@@ -32,7 +33,7 @@ interface StoredApplicationDraft {
 }
 
 const getDraftOwner = () => {
-  const token = localStorage.getItem('token');
+  const token = getAccessToken();
   if (!token) return 'anonymous';
 
   try {
@@ -73,7 +74,7 @@ export const ApplicationPage = () => {
   });
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const token = getAccessToken();
     if (!token) {
       navigate('/');
       return;
@@ -326,7 +327,7 @@ export const ApplicationPage = () => {
   };
 
   const uploadFiles = async (appId: number): Promise<boolean> => {
-    const token = localStorage.getItem('token');
+    const token = getAccessToken();
     if (!token) {
       navigate('/');
       return false;
@@ -359,7 +360,7 @@ export const ApplicationPage = () => {
     if (!validateForm()) return;
     if (submitting) return;
 
-    const token = localStorage.getItem('token');
+    const token = getAccessToken();
     if (!token) {
       navigate('/');
       return;

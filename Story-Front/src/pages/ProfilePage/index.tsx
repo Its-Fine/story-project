@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DecorLines } from '../../components/Layout/DecorLines';
 import { Button } from '../../components/UI/Button';
+import { Notification } from '../../components/UI/Notification';
 import { applicationsApi } from '../../api/applications';
 import { usersApi, AccountData } from '../../api/users';
-import { PARTICIPANT_BASE_URL } from '../../api/client';
+import { getAccessToken, PARTICIPANT_BASE_URL } from '../../api/client';
 import { Application, ApplicationMemberUpdate, Contest } from '../../api/applications';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -37,7 +38,7 @@ export const ProfilePage = () => {
   const [savingApplication, setSavingApplication] = useState(false);
 
   const fetchApplications = useCallback(async () => {
-    const token = localStorage.getItem('token');
+    const token = getAccessToken();
     if (!token) {
       navigate('/', { replace: true });
       return;
@@ -56,7 +57,7 @@ export const ProfilePage = () => {
     const load = async () => {
       setLoading(true);
       setError('');
-      const token = localStorage.getItem('token');
+      const token = getAccessToken();
       if (!token) {
         navigate('/', { replace: true });
         return;
@@ -119,7 +120,7 @@ export const ProfilePage = () => {
 
   const handleSaveProfile = async (event: React.FormEvent) => {
     event.preventDefault();
-    const token = localStorage.getItem('token');
+    const token = getAccessToken();
     if (!token || savingProfile) return;
 
     const firstName = profileDraft.firstName.trim();
@@ -147,7 +148,7 @@ export const ProfilePage = () => {
 
   const handleChangePassword = async (event: React.FormEvent) => {
     event.preventDefault();
-    const token = localStorage.getItem('token');
+    const token = getAccessToken();
     if (!token || savingPassword) return;
 
     if (!/^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=\S+$).{8,255}$/.test(passwordDraft.newPassword)) {
@@ -245,7 +246,7 @@ export const ProfilePage = () => {
 
   const handleSaveApplication = async (event: React.FormEvent, application: Application) => {
     event.preventDefault();
-    const token = localStorage.getItem('token');
+    const token = getAccessToken();
     if (!token || savingApplication) return;
 
     const name = applicationDraft.name.trim();
@@ -300,7 +301,7 @@ export const ProfilePage = () => {
 
   const handleDeleteApplication = async (id: number) => {
     if (!window.confirm(t('Вы уверены, что хотите удалить заявку?'))) return;
-    const token = localStorage.getItem('token');
+    const token = getAccessToken();
     if (!token) {
       navigate('/');
       return;
@@ -342,7 +343,7 @@ export const ProfilePage = () => {
   };
 
   const downloadWork = async (workId: number, name: string) => {
-    const token = localStorage.getItem('token');
+    const token = getAccessToken();
     if (!token) return;
     const response = await fetch(`${PARTICIPANT_BASE_URL}/works/${workId}/file`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -438,8 +439,6 @@ export const ProfilePage = () => {
         </section>
 
         {passwordMessage && <div className={css.successMessage} role="status">{passwordMessage}</div>}
-        {error && <div className={css.errorMessage} role="alert">{error}</div>}
-
         {canReadApplications && (
           <>
             <section className={css.stats}>
@@ -568,6 +567,12 @@ export const ProfilePage = () => {
           </>
         )}
       </main>
+      <Notification
+        message={error}
+        type="error"
+        isVisible={Boolean(error)}
+        onClose={() => setError('')}
+      />
     </>
   );
 };

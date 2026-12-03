@@ -46,14 +46,30 @@ const AUTH_ENDPOINTS_WITHOUT_REFRESH = new Set([
   '/auth/logout',
 ]);
 
-let refreshRequest: Promise<string | null> | null = null;
+interface RefreshResult {
+  token: string | null;
+  unauthorized: boolean;
+}
+
+let accessToken: string | null = null;
+let refreshRequest: Promise<RefreshResult> | null = null;
+
+export const getAccessToken = () => accessToken;
+
+export const setAccessToken = (token: string | null) => {
+  accessToken = token;
+  // Remove tokens saved by older frontend versions. Access tokens now live only in memory.
+  localStorage.removeItem('token');
+};
+
+export const clearAccessToken = () => setAccessToken(null);
 
 const expireBrowserSession = () => {
-  localStorage.removeItem('token');
+  clearAccessToken();
   window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
 };
 
-const refreshAccessToken = async (): Promise<string | null> => {
+const requestAccessTokenRefresh = async (): Promise<RefreshResult> => {
   if (!refreshRequest) {
     refreshRequest = (async () => {
       try {
@@ -63,28 +79,31 @@ const refreshAccessToken = async (): Promise<string | null> => {
           headers: { 'Content-Type': 'application/json' },
         });
         if (!response.ok) {
-          if (response.status === 401 || response.status === 403) {
-            expireBrowserSession();
-          }
-          return null;
+          clearAccessToken();
+          return { token: null, unauthorized: response.status === 401 || response.status === 403 };
         }
 
         const data = await response.json();
-        const accessToken = typeof data?.access_token === 'string' ? data.access_token : null;
-        if (!accessToken) {
-          expireBrowserSession();
-          return null;
+        const refreshedToken = typeof data?.access_token === 'string' ? data.access_token : null;
+        if (!refreshedToken) {
+          clearAccessToken();
+          return { token: null, unauthorized: true };
         }
-        localStorage.setItem('token', accessToken);
-        return accessToken;
+        setAccessToken(refreshedToken);
+        return { token: refreshedToken, unauthorized: false };
       } catch {
-        return null;
+        return { token: null, unauthorized: false };
       } finally {
         refreshRequest = null;
       }
     })();
   }
   return refreshRequest;
+};
+
+export const restoreAccessToken = async (): Promise<string | null> => {
+  if (accessToken) return accessToken;
+  return (await requestAccessTokenRefresh()).token;
 };
 
 export const apiClient = async <T = any>({
@@ -126,13 +145,16 @@ export const apiClient = async <T = any>({
     let response = await fetch(url, config);
 
     if (response.status === 401 && token && !AUTH_ENDPOINTS_WITHOUT_REFRESH.has(api)) {
-      const refreshedToken = await refreshAccessToken();
+      const refreshResult = await requestAccessTokenRefresh();
+      const refreshedToken = refreshResult.token;
       if (refreshedToken) {
         headers.Authorization = `Bearer ${refreshedToken}`;
         response = await fetch(url, config);
         if (response.status === 401) {
           expireBrowserSession();
         }
+      } else if (refreshResult.unauthorized) {
+        expireBrowserSession();
       }
     }
 

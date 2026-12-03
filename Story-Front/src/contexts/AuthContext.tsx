@@ -1,6 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authApi } from '../api/auth';
-import { SESSION_EXPIRED_EVENT } from '../api/client';
+import {
+  clearAccessToken,
+  restoreAccessToken,
+  SESSION_EXPIRED_EVENT,
+  setAccessToken,
+} from '../api/client';
 import { landingPath } from '../utils/access';
 
 interface AuthContextValue {
@@ -25,7 +30,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const dismissSessionExpired = useCallback(() => setSessionExpired(false), []);
 
   const refreshSession = useCallback(async () => {
-    const token = localStorage.getItem('token');
+    const token = await restoreAccessToken();
     if (!token) {
       setRole(null);
       setPermissions([]);
@@ -39,12 +44,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setRole(response.data.role);
         setPermissions(response.data.permissions ?? []);
       } else {
-        localStorage.removeItem('token');
+        clearAccessToken();
         setRole(null);
         setPermissions([]);
       }
     } catch {
-      localStorage.removeItem('token');
+      clearAccessToken();
       setRole(null);
       setPermissions([]);
     } finally {
@@ -58,7 +63,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     const handleSessionExpired = () => {
-      localStorage.removeItem('token');
+      clearAccessToken();
       setRole(null);
       setPermissions([]);
       setInitialized(true);
@@ -70,7 +75,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const signIn = useCallback(async (accessToken: string) => {
     setSessionExpired(false);
-    localStorage.setItem('token', accessToken);
+    setAccessToken(accessToken);
     try {
       const response = await authApi.me(accessToken);
       const nextRole = response.data?.role;
@@ -82,7 +87,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setPermissions(response.data?.permissions ?? []);
       return landingPath(response.data?.permissions ?? []);
     } catch (error) {
-      localStorage.removeItem('token');
+      clearAccessToken();
       setRole(null);
       setPermissions([]);
       throw error;
@@ -98,7 +103,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch {
       // Local logout must still complete when the server is temporarily unavailable.
     } finally {
-      localStorage.removeItem('token');
+      clearAccessToken();
       setRole(null);
       setPermissions([]);
     }

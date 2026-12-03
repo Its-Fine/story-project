@@ -1,4 +1,11 @@
-import { apiClient, SESSION_EXPIRED_EVENT } from './client';
+import {
+  apiClient,
+  clearAccessToken,
+  getAccessToken,
+  restoreAccessToken,
+  SESSION_EXPIRED_EVENT,
+  setAccessToken,
+} from './client';
 
 const response = (
   status: number,
@@ -15,6 +22,7 @@ describe('apiClient session refresh', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
+    clearAccessToken();
     localStorage.clear();
   });
 
@@ -37,14 +45,15 @@ describe('apiClient session refresh', () => {
     });
 
     expect(result.data).toEqual({ close: true });
-    expect(localStorage.getItem('token')).toBe('new-access-token');
+    expect(getAccessToken()).toBe('new-access-token');
+    expect(localStorage.getItem('token')).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect((fetchMock.mock.calls[2][1]?.headers as Record<string, string>).Authorization)
       .toBe('Bearer new-access-token');
   });
 
   test('clears the browser session and announces when the refresh cookie expired', async () => {
-    localStorage.setItem('token', 'expired-access-token');
+    setAccessToken('expired-access-token');
     const expiredListener = jest.fn();
     window.addEventListener(SESSION_EXPIRED_EVENT, expiredListener);
 
@@ -60,9 +69,24 @@ describe('apiClient session refresh', () => {
     });
 
     expect(result.status).toBe(401);
-    expect(localStorage.getItem('token')).toBeNull();
+    expect(getAccessToken()).toBeNull();
     expect(expiredListener).toHaveBeenCalledTimes(1);
 
     window.removeEventListener(SESSION_EXPIRED_EVENT, expiredListener);
+  });
+
+  test('restores the in-memory access token through the HttpOnly refresh cookie', async () => {
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce(response(200, {}, { access_token: 'restored-access-token' }) as any) as any;
+
+    const token = await restoreAccessToken();
+
+    expect(token).toBe('restored-access-token');
+    expect(getAccessToken()).toBe('restored-access-token');
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/refresh'),
+      expect.objectContaining({ credentials: 'include' }),
+    );
   });
 });

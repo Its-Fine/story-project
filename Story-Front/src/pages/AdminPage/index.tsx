@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { DecorLines } from '../../components/Layout/DecorLines';
 import { Button } from '../../components/UI/Button';
 import { Notification } from '../../components/UI/Notification';
+import { getAccessToken } from '../../api/client';
 import {
   AccessPermission,
   AccessRole,
@@ -34,7 +35,7 @@ const emptyRoleDraft: AccessRoleRequest = {
   permissions: [],
 };
 
-const getToken = () => localStorage.getItem('token');
+const getToken = () => getAccessToken();
 
 const getUserRoles = (user: AdminUser) => user.roles?.length ? user.roles : [user.role].filter(Boolean);
 
@@ -597,7 +598,6 @@ export const AdminPage = () => {
           </div>
         </section>
 
-        {error && <div className={css.error} role="alert">{error}</div>}
         <section className={css.stats} aria-label={t('Сводка')}>
           <article className={css.statCard}>
             <span className={css.statLabel}>{t('Пользователи')}</span>
@@ -1012,10 +1012,13 @@ export const AdminPage = () => {
         )}
       </main>
       <Notification
-        message={notice}
-        type="success"
-        isVisible={Boolean(notice)}
-        onClose={() => setNotice('')}
+        message={error || notice}
+        type={error ? 'error' : 'success'}
+        isVisible={Boolean(error || notice)}
+        onClose={() => {
+          setError('');
+          setNotice('');
+        }}
       />
     </>
   );

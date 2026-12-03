@@ -25,7 +25,11 @@ export const Notification = ({
   }, [isVisible, onClose, duration]);
 
   return (
-    <div className={cn(css.notification, css[type], { [css.show]: isVisible })}>
+    <div
+      className={cn(css.notification, css[type], { [css.show]: isVisible })}
+      role={type === 'error' ? 'alert' : 'status'}
+      aria-live={type === 'error' ? 'assertive' : 'polite'}
+    >
       {message}
     </div>
   );

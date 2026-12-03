@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -81,6 +82,8 @@ public class AuthController {
             );
             AuthResponseDto result = accessTokenResponse(tokens.accessToken());
             return ResponseEntity.ok()
+                    .cacheControl(CacheControl.noStore())
+                    .header(HttpHeaders.PRAGMA, "no-cache")
                     .header(HttpHeaders.SET_COOKIE, issueCookieHeaders(tokens.refreshToken()))
                     .body(result);
         } catch (Exception e) {
@@ -101,6 +104,8 @@ public class AuthController {
                     servletRequest.getRemoteAddr()
             );
             return ResponseEntity.ok()
+                    .cacheControl(CacheControl.noStore())
+                    .header(HttpHeaders.PRAGMA, "no-cache")
                     .header(HttpHeaders.SET_COOKIE, issueCookieHeaders(tokens.refreshToken()))
                     .body(accessTokenResponse(tokens.accessToken()));
         } catch (Exception e) {
@@ -121,6 +126,8 @@ public class AuthController {
                     servletRequest.getRemoteAddr()
             );
             return ResponseEntity.ok()
+                    .cacheControl(CacheControl.noStore())
+                    .header(HttpHeaders.PRAGMA, "no-cache")
                     .header(HttpHeaders.SET_COOKIE, issueCookieHeaders(tokens.refreshToken()))
                     .body(accessTokenResponse(tokens.accessToken()));
         } catch (Exception e) {
