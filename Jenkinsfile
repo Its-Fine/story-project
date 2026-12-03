@@ -165,9 +165,20 @@ pipeline {
                     }
                     env.SELECTED_DEPLOY_TAG = params.DEPLOY_IMAGE_TAG?.trim() ?: env.IMAGE_TAG
                 }
-                withCredentials([file(credentialsId: 'story-production-env', variable: 'STORY_PRODUCTION_ENV')]) {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'story-registry',
+                        usernameVariable: 'REGISTRY_USERNAME',
+                        passwordVariable: 'REGISTRY_PASSWORD'
+                    ),
+                    file(credentialsId: 'story-production-env', variable: 'STORY_PRODUCTION_ENV')
+                ]) {
                     sshagent(credentials: ['story-production-ssh']) {
                         sh '''
+                            registry_host="${IMAGE_REPOSITORY%%/*}"
+                            printf '%s' "$REGISTRY_PASSWORD" | docker login "$registry_host" \
+                              --username "$REGISTRY_USERNAME" --password-stdin
+                            trap 'docker logout "$registry_host" >/dev/null 2>&1 || true' EXIT
                             chmod +x ci/deploy-compose.sh
                             ci/deploy-compose.sh \
                               "$IMAGE_REPOSITORY" \

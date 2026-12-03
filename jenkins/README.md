@@ -43,10 +43,9 @@ Git.
 
 ## Перенос на Linux
 
-На сервере используйте отдельного Jenkins-agent с Git, Docker Engine и Docker
-Compose v2 и меткой story-docker. Доступ к Jenkins ограничьте администраторами,
-а веб-интерфейс публикуйте через HTTPS/VPN. Не открывайте Docker daemon на
-незащищённом TCP-порту 2375.
+Полная настройка controller и agent на Linux, HTTPS, GitHub webhook, Registry,
+production SSH, deploy, rollback, backup и обновление описаны в
+[docs/jenkins-linux.md](../docs/jenkins-linux.md).
 
 Production registry и SSH-ключ развертывания настраиваются через Jenkins
 Credentials по инструкции docs/ci-cd.md.

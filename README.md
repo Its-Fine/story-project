@@ -96,6 +96,8 @@ mvn -pl story-admin -am verify
 Автоматическая проверка, сборка commit-tagged образов и управляемый deploy
 описаны в [инструкции Jenkins CI/CD](docs/ci-cd.md). Публикация и production-
 развёртывание в pipeline по умолчанию отключены.
+Полная установка Jenkins на Linux находится в
+[отдельном руководстве](docs/jenkins-linux.md).
 
 ### 4. Войдите или зарегистрируйтесь
 

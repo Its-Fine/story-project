@@ -67,6 +67,9 @@ jobs:
   - script: >
       pipelineJob('story-project-main') {
         description('Проверка main: backend, frontend и сборка Docker-образов. Публикация и deploy выключены по умолчанию.')
+        triggers {
+          githubPush()
+        }
         definition {
           cpsScm {
             lightweight(true)

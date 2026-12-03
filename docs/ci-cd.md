@@ -14,8 +14,8 @@
 
 После запуска Jenkins доступен по адресу <http://localhost:8081/>. Случайный
 пароль локального администратора хранится в игнорируемом файле `jenkins/.env`.
-Configuration as Code автоматически создаёт задачи `story-project-main` и
-`story-maintenance`.
+Configuration as Code автоматически создаёт задачи `story-project-local`,
+`story-project-main` и `story-maintenance`.
 
 Controller намеренно не подключён к Docker socket и имеет `0` executors. Для
 реальных сборок подключите отдельный доверенный Linux-agent с меткой
@@ -31,14 +31,19 @@ Compose v2. Maven, Java и Node устанавливать на agent не ну�
 Необходимые Jenkins plugins:
 
 - Pipeline и Multibranch Pipeline;
+- GitHub;
 - Credentials Binding;
 - SSH Agent;
 - JUnit;
 - Workspace Cleanup.
 
-Рекомендуется создать Multibranch Pipeline для репозитория и включить обнаружение
-веток и Pull Request. Webhook GitHub должен только запускать сборку; право merge
-остаётся у владельца репозитория.
+Текущая Configuration as Code создаёт обычный Pipeline `story-project-main`
+для ветки `main`; GitHub webhook запускает его при push. Для автоматических
+проверок Pull Request нужен отдельный Multibranch Pipeline. Право merge остаётся
+у владельца репозитория.
+
+Полная установка на Linux, включая HTTPS, webhook, Credentials, production SSH,
+backup и обновление, описана в [отдельной инструкции](jenkins-linux.md).
 
 ## Credentials
 
@@ -48,7 +53,7 @@ Compose v2. Maven, Java и Node устанавливать на agent не ну�
 |---|---|---|
 | `story-registry` | Username with password | Вход в Docker Registry |
 | `story-production-ssh` | SSH username with private key | Docker context через SSH |
-| `story-production-env` | Secret file | Production `.env` для Compose |
+| `story-production-env` | Secret file | Production `.env` для Compose; при запуске через `jenkins/docker-compose.yml` создаётся JCasC автоматически |
 
 Secret file должен содержать те же обязательные переменные, что и
 `Story-Data/.env.example`. Jenkinsfile не печатает его содержимое. Docker daemon
