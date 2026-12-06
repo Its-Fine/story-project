@@ -43,6 +43,7 @@ public class AdminContestsService {
 
     public ResponseContestDto create(RequestContestDto dto) {
         requireAuthority(CONTEST_MANAGE);
+        ensureContestMaintenanceAllowed();
         String name = dto.getName().trim();
         if (contestRepository.findByName(name).isPresent()) {
             throw new IllegalArgumentException("Номинация с таким названием уже существует");
@@ -83,9 +84,9 @@ public class AdminContestsService {
     }
 
     private void ensureContestMaintenanceAllowed() {
-        if (!eventService.isApplicationsClosed()) {
+        if (!eventService.isDraft()) {
             throw new IllegalStateException(
-                    "Нельзя редактировать или удалять номинации, пока конкурс идёт и приём заявок открыт");
+                    "Номинации можно создавать, редактировать и удалять только во время подготовки конкурса");
         }
     }
 

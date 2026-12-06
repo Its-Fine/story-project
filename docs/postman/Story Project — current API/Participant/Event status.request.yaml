@@ -9,8 +9,13 @@ scripts:
       });
       pm.test('Compatible close fields are returned', () => {
         const body = pm.response.json();
+        pm.expect(body.status).to.be.oneOf(['DRAFT', 'APPLICATIONS_OPEN', 'APPLICATIONS_CLOSED', 'FINISHED']);
+        pm.expect(body.applicationsOpen).to.be.a('boolean');
+        pm.expect(body.finished).to.be.a('boolean');
         pm.expect(body.close).to.be.a('boolean');
         pm.expect(body.closed).to.be.a('boolean');
         pm.expect(body.close).to.eql(body.closed);
+        pm.expect(body.applicationsOpen).to.eql(body.status === 'APPLICATIONS_OPEN');
+        pm.expect(body.finished).to.eql(body.status === 'FINISHED');
       });
 order: 5000

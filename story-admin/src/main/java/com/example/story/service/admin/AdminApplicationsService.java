@@ -6,6 +6,7 @@ import com.example.story.exception.ResourceNotFoundException;
 import com.example.story.mapper.ApplicationMapper;
 import com.example.story.mapper.MemberMapper;
 import com.example.story.repository.*;
+import com.example.story.service.EventService;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,7 @@ public class AdminApplicationsService {
     private final WorkRepository workRepository;
     private final ApplicationMapper applicationMapper;
     private final MemberMapper memberMapper;
+    private final EventService eventService;
 
 
     public Long obtainCount(Long userId, Long conId) {
@@ -87,6 +89,7 @@ public class AdminApplicationsService {
     public ResponseApplicationAdminDto updateStatus(Long appId, RequestApplicationStatusDto dto) {
         UserEntity admin = getCurrentUser(userRepository);
         requireAuthority(APPLICATION_MODERATE);
+        ensureContestNotFinished();
 
         ApplicationEntity application = applicationRepository.findById(appId)
                 .orElseThrow(() -> new ResourceNotFoundException("Application not found"));
@@ -102,6 +105,12 @@ public class AdminApplicationsService {
         application.setReviewedAt(LocalDateTime.now());
 
         return buildResponse(applicationRepository.saveAndFlush(application));
+    }
+
+    private void ensureContestNotFinished() {
+        if (eventService.isFinished()) {
+            throw new IllegalStateException("Contest is finished; application moderation is locked");
+        }
     }
 
     private ResponseApplicationAdminDto buildResponse(ApplicationEntity application) {

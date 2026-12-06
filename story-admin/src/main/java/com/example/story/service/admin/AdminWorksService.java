@@ -12,6 +12,7 @@ import com.example.story.repository.ApplicationRepository;
 import com.example.story.repository.UserRepository;
 import com.example.story.repository.WorkRepository;
 import com.example.story.service.storage.StorageService;
+import com.example.story.service.EventService;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ public class AdminWorksService {
     private final UserRepository userRepository;
     private final WorkMapper workMapper;
     private final StorageService storageService;
+    private final EventService eventService;
 
     public List<ResponseWorkAdminDto> obtainAllInfo(Long appId) {
         requireAuthority(WORK_READ_ANY);
@@ -72,6 +74,7 @@ public class AdminWorksService {
     }
 
     public ResponseWorkAdminDto updateRating(Long workId, RequestWorkRatingDto dto) {
+        ensureContestNotFinished();
         UserEntity admin = requireAdmin();
         WorkEntity work = workRepository.findById(workId)
                 .orElseThrow(() -> new ResourceNotFoundException("Work not found"));
@@ -87,6 +90,7 @@ public class AdminWorksService {
     }
 
     public ResponseWorkAdminDto clearRating(Long workId) {
+        ensureContestNotFinished();
         UserEntity admin = requireAdmin();
         WorkEntity work = workRepository.findById(workId)
                 .orElseThrow(() -> new ResourceNotFoundException("Work not found"));
@@ -101,5 +105,11 @@ public class AdminWorksService {
         UserEntity admin = getCurrentUser(userRepository);
         requireAuthority(WORK_RATE);
         return admin;
+    }
+
+    private void ensureContestNotFinished() {
+        if (eventService.isFinished()) {
+            throw new IllegalStateException("Contest is finished; work ratings are locked");
+        }
     }
 }

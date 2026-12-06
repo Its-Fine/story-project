@@ -1,4 +1,5 @@
 import { API_BASE_URL, PARTICIPANT_BASE_URL, apiClient } from './client';
+import { EventState, EventStatus } from './event';
 
 export interface AdminUser {
   userId: number;
@@ -194,15 +195,15 @@ export const adminApi = {
     }),
 
   getEventStatus: (token: string) =>
-    apiClient<{ close: boolean; closed: boolean }>({
+    apiClient<EventState>({
       api: '/event/status', method: 'GET', token, baseUrl: PARTICIPANT_BASE_URL,
     }),
 
-  setEventStatus: (close: boolean, token: string) =>
-    apiClient<{ close: boolean }>({
+  setEventStatus: (status: EventStatus, token: string) =>
+    apiClient<EventState>({
       api: '/admin/event/status',
       method: 'PUT',
-      values: { close },
+      values: { status },
       token,
     }),
 

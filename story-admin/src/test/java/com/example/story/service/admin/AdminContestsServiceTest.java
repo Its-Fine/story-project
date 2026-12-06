@@ -32,7 +32,7 @@ class AdminContestsServiceTest {
 
     @BeforeEach
     void authenticateContestManager() {
-        when(eventService.isApplicationsClosed()).thenReturn(true);
+        when(eventService.isDraft()).thenReturn(true);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(
                         "admin@example.com", null,
@@ -59,21 +59,21 @@ class AdminContestsServiceTest {
     }
 
     @Test
-    void runningContestCannotBeUpdatedOrDeleted() {
+    void nominationsCannotBeUpdatedOrDeletedOutsideDraft() {
         ContestEntity contest = new ContestEntity();
         contest.setId(3L);
         when(contests.findById(3L)).thenReturn(Optional.of(contest));
-        when(eventService.isApplicationsClosed()).thenReturn(false);
+        when(eventService.isDraft()).thenReturn(false);
 
         RequestContestDto request = new RequestContestDto();
         request.setName("Design");
 
         assertThatThrownBy(() -> service.update(3L, request))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("конкурс идёт");
+                .hasMessageContaining("подготовки конкурса");
         assertThatThrownBy(() -> service.delete(3L))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("конкурс идёт");
+                .hasMessageContaining("подготовки конкурса");
 
         verify(contests, never()).save(contest);
         verify(contests, never()).delete(contest);

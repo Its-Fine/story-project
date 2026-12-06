@@ -4,6 +4,7 @@ import com.example.story.dto.event.RequestEventDto;
 import com.example.story.entity.ApplicationEntity;
 import com.example.story.entity.ContestEntity;
 import com.example.story.entity.EventSettingsEntity;
+import com.example.story.entity.EventStatus;
 import com.example.story.entity.UserEntity;
 import com.example.story.entity.WorkEntity;
 import com.example.story.repository.ApplicationRepository;
@@ -64,6 +65,7 @@ class StoryApplicationTests {
             return entity;
         });
         settings.setApplicationsClosed(false);
+        settings.setStatus(EventStatus.APPLICATIONS_OPEN);
         eventSettings.saveAndFlush(settings);
 
         users.findByEmail(JwtTokens.EMAIL).ifPresent(users::delete);
@@ -146,6 +148,8 @@ class StoryApplicationTests {
     void eventStatusDtoAcceptsPdfAndLegacyFieldNames() throws Exception {
         assertThat(objectMapper.readValue("{\"closed\":true}", RequestEventDto.class).getClose()).isTrue();
         assertThat(objectMapper.readValue("{\"close\":false}", RequestEventDto.class).getClose()).isFalse();
+        assertThat(objectMapper.readValue("{\"status\":\"FINISHED\"}", RequestEventDto.class).getStatus())
+                .isEqualTo(EventStatus.FINISHED);
     }
 
     @Test
@@ -156,6 +160,7 @@ class StoryApplicationTests {
 
         EventSettingsEntity settings = eventSettings.findById((short) 1).orElseThrow();
         settings.setApplicationsClosed(true);
+        settings.setStatus(EventStatus.APPLICATIONS_CLOSED);
         eventSettings.saveAndFlush(settings);
 
         assertThat(eventSettings.findById((short) 1))
@@ -167,7 +172,10 @@ class StoryApplicationTests {
         mvc.perform(get("/api/v1/event/status").header("Authorization", "Bearer " + access))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.close").value(true))
-                .andExpect(jsonPath("$.closed").value(true));
+                .andExpect(jsonPath("$.closed").value(true))
+                .andExpect(jsonPath("$.status").value("APPLICATIONS_CLOSED"))
+                .andExpect(jsonPath("$.applicationsOpen").value(false))
+                .andExpect(jsonPath("$.finished").value(false));
 
         mvc.perform(post("/api/v1/applications")
                         .param("conId", "1")
@@ -192,6 +200,7 @@ class StoryApplicationTests {
     void personalClosedAccessAllowsSubmissionWhileGlobalStatusRemainsClosed() throws Exception {
         EventSettingsEntity settings = eventSettings.findById((short) 1).orElseThrow();
         settings.setApplicationsClosed(true);
+        settings.setStatus(EventStatus.APPLICATIONS_CLOSED);
         eventSettings.saveAndFlush(settings);
 
         user.setClosedAccess(true);
@@ -218,6 +227,39 @@ class StoryApplicationTests {
                                 }
                                 """))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    @Transactional
+    void finishedContestCannotBeBypassedByPersonalClosedAccess() throws Exception {
+        EventSettingsEntity settings = eventSettings.findById((short) 1).orElseThrow();
+        settings.setApplicationsClosed(true);
+        settings.setStatus(EventStatus.FINISHED);
+        eventSettings.saveAndFlush(settings);
+
+        user.setClosedAccess(true);
+        users.saveAndFlush(user);
+
+        mvc.perform(get("/api/v1/event/status").header("Authorization", "Bearer " + access))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FINISHED"))
+                .andExpect(jsonPath("$.finished").value(true));
+
+        mvc.perform(post("/api/v1/applications")
+                        .param("conId", "1")
+                        .header("Authorization", "Bearer " + access)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Too late",
+                                  "description": "Contest already finished",
+                                  "city": "Moscow",
+                                  "members": [],
+                                  "isTeam": false,
+                                  "isCurator": false
+                                }
+                                """))
+                .andExpect(status().isGone());
     }
 
     @Test

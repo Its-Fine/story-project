@@ -7,6 +7,7 @@ import { applicationsApi } from '../../api/applications';
 import { usersApi, AccountData } from '../../api/users';
 import { getAccessToken, PARTICIPANT_BASE_URL } from '../../api/client';
 import { Application, ApplicationMemberUpdate, Contest } from '../../api/applications';
+import { EventStatus } from '../../api/event';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import css from './index.module.scss';
@@ -20,6 +21,7 @@ export const ProfilePage = () => {
   const [account, setAccount] = useState<AccountData | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
   const [contests, setContests] = useState<Contest[]>([]);
+  const [eventStatus, setEventStatus] = useState<EventStatus>('APPLICATIONS_OPEN');
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
   const [error, setError] = useState('');
@@ -36,6 +38,7 @@ export const ProfilePage = () => {
   });
   const [memberDrafts, setMemberDrafts] = useState<ApplicationMemberUpdate[]>([]);
   const [savingApplication, setSavingApplication] = useState(false);
+  const applicationsOpen = eventStatus === 'APPLICATIONS_OPEN';
 
   const fetchApplications = useCallback(async () => {
     const token = getAccessToken();
@@ -68,6 +71,7 @@ export const ProfilePage = () => {
           ? Promise.all([
               applicationsApi.getContests(token),
               applicationsApi.getUserApplications(token),
+              applicationsApi.getEventStatus(token),
             ])
           : Promise.resolve(null);
 
@@ -90,12 +94,14 @@ export const ProfilePage = () => {
         }
 
         if (participantData) {
-          const [contestsResponse, applicationsResponse] = participantData;
+          const [contestsResponse, applicationsResponse, eventResponse] = participantData;
           if (contestsResponse.data) setContests(contestsResponse.data);
           else if (contestsResponse.error) setError(contestsResponse.error.message);
 
           if (applicationsResponse.data) setApplications(applicationsResponse.data);
           else if (applicationsResponse.error) setError(applicationsResponse.error.message);
+
+          if (eventResponse.data) setEventStatus(eventResponse.data.status);
         } else {
           setContests([]);
           setApplications([]);
@@ -111,6 +117,12 @@ export const ProfilePage = () => {
   }, [navigate, t, isEditing, canReadApplications]);
 
   const goToApplication = () => {
+    if (!applicationsOpen) {
+      setError(eventStatus === 'FINISHED'
+        ? t('Конкурс завершён. Новые заявки не принимаются.')
+        : t('Приём заявок сейчас закрыт.'));
+      return;
+    }
     if (!contests.length) {
       setError(t('Список конкурсов пока не загружен. Обновите страницу через несколько секунд.'));
       return;
@@ -370,10 +382,18 @@ export const ProfilePage = () => {
         <section className={css.header}>
           <h1 className={css.title}>{t('Личный кабинет')}</h1>
           <div className={css.headerActions}>
-            {canWriteApplications && <Button variant="secondary" onClick={goToApplication}>+ {t('Подать заявку')}</Button>}
+            {canWriteApplications && applicationsOpen && <Button variant="secondary" onClick={goToApplication}>+ {t('Подать заявку')}</Button>}
             <Button variant="secondary" onClick={handleLogout}>{t('Выйти')}</Button>
           </div>
         </section>
+
+        {!applicationsOpen && canReadApplications && (
+          <div className={css.eventNotice} role="status">
+            {eventStatus === 'FINISHED'
+              ? t('Конкурс завершён. Заявки доступны только для просмотра.')
+              : t('Приём заявок закрыт. Заявки доступны только для просмотра.')}
+          </div>
+        )}
 
         <section className={css.profileSummary}>
           {isChangingPassword ? (
@@ -461,7 +481,7 @@ export const ProfilePage = () => {
             {loading ? <div className={css.loadingState}>{t('Загрузка...')}</div> : visibleApplications.length === 0 ? (
               <div className={css.emptyState}>
                 <p className={css.emptyText}>{applications.length === 0 ? t('У вас пока нет заявок') : t('По выбранному фильтру заявок нет')}</p>
-                {applications.length === 0 && canWriteApplications && <Button variant="primary" onClick={goToApplication}>{t('Подать первую заявку')}</Button>}
+                {applications.length === 0 && canWriteApplications && applicationsOpen && <Button variant="primary" onClick={goToApplication}>{t('Подать первую заявку')}</Button>}
               </div>
             ) : (
               <div className={css.applicationsList}>
@@ -548,7 +568,7 @@ export const ProfilePage = () => {
                     </div>
                   </form>
                 )}
-                {canWriteApplications && (application.status === 'PENDING' || !application.status) && (
+                {canWriteApplications && applicationsOpen && (application.status === 'PENDING' || !application.status) && (
                   <div className={css.applicationActions}>
                     <button
                       className={css.editBtn}

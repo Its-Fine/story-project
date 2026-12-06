@@ -4,6 +4,7 @@ import { DecorLines } from '../../components/Layout/DecorLines';
 import { Button } from '../../components/UI/Button';
 import { Notification } from '../../components/UI/Notification';
 import { getAccessToken } from '../../api/client';
+import { EventStatus } from '../../api/event';
 import {
   AccessPermission,
   AccessRole,
@@ -83,7 +84,7 @@ export const AdminPage = () => {
   const [permissions, setPermissions] = useState<AccessPermission[]>([]);
   const [userCount, setUserCount] = useState(0);
   const [applicationCount, setApplicationCount] = useState(0);
-  const [eventClosed, setEventClosed] = useState(false);
+  const [eventStatus, setEventStatus] = useState<EventStatus>('APPLICATIONS_OPEN');
   const [search, setSearch] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [contestDraft, setContestDraft] = useState<AdminContestRequest>(emptyContestDraft);
@@ -101,6 +102,18 @@ export const AdminPage = () => {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
+  const applicationsOpen = eventStatus === 'APPLICATIONS_OPEN';
+  const nominationsEditable = eventStatus === 'DRAFT';
+  const contestFinished = eventStatus === 'FINISHED';
+
+  const eventStatusLabel = (status: EventStatus) => {
+    switch (status) {
+      case 'DRAFT': return t('Подготовка');
+      case 'APPLICATIONS_OPEN': return t('Приём открыт');
+      case 'APPLICATIONS_CLOSED': return t('Приём закрыт');
+      case 'FINISHED': return t('Завершён');
+    }
+  };
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -142,7 +155,8 @@ export const AdminPage = () => {
 
       setUserCount(usersTotal?.data ?? 0);
       setApplicationCount(applicationsTotal?.data ?? 0);
-      setEventClosed(Boolean(event?.data?.close));
+      setEventStatus(event?.data?.status
+        ?? (event?.data?.close ? 'APPLICATIONS_CLOSED' : 'APPLICATIONS_OPEN'));
       setUsers(usersResult?.data ?? []);
       setUserRoleDrafts({});
       setApplications(applicationsResult?.data ?? []);
@@ -186,8 +200,8 @@ export const AdminPage = () => {
   };
 
   const editContest = (contest: AdminContest) => {
-    if (!eventClosed) {
-      setError(t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.'));
+    if (!nominationsEditable) {
+      setError(t('Номинации можно изменять только во время подготовки конкурса.'));
       return;
     }
     setEditingContestId(contest.conId);
@@ -208,8 +222,8 @@ export const AdminPage = () => {
     event.preventDefault();
     const token = getToken();
     if (!token || busy) return;
-    if (editingContestId !== null && !eventClosed) {
-      setError(t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.'));
+    if (!nominationsEditable) {
+      setError(t('Номинации можно изменять только во время подготовки конкурса.'));
       return;
     }
     if (!contestDraft.name.trim() || !contestDraft.description.trim()) {
@@ -245,8 +259,8 @@ export const AdminPage = () => {
 
   const deleteContest = async (contest: AdminContest) => {
     const token = getToken();
-    if (!eventClosed) {
-      setError(t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.'));
+    if (!nominationsEditable) {
+      setError(t('Номинации можно изменять только во время подготовки конкурса.'));
       return;
     }
     if (!token || busy || !window.confirm(t(`Удалить номинацию «${contest.name}»?`))) return;
@@ -410,19 +424,28 @@ export const AdminPage = () => {
     }
   };
 
-  const toggleEvent = async () => {
+  const changeEventStatus = async (status: EventStatus) => {
     const token = getToken();
     if (!token) return;
+    if (status === 'FINISHED' && !window.confirm(t(
+      'Завершить конкурс? После этого нельзя будет менять заявки, оценки и номинации.'
+    ))) return;
+    if (eventStatus === 'FINISHED' && status === 'APPLICATIONS_CLOSED' && !window.confirm(t(
+      'Возобновить конкурс? Приём заявок останется закрытым, но модерация и оценки снова станут доступны.'
+    ))) return;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const result = await adminApi.setEventStatus(!eventClosed, token);
+      const result = await adminApi.setEventStatus(status, token);
       if (result.error || result.status >= 400) {
         throw new Error(result.error?.message || t('Не удалось изменить статус конкурса'));
       }
-      setEventClosed(Boolean(result.data?.close));
-      setNotice(result.data?.close ? t('Приём заявок закрыт.') : t('Приём заявок открыт.'));
+      if (!result.data) {
+        throw new Error(t('Не удалось изменить статус конкурса'));
+      }
+      setEventStatus(result.data.status);
+      setNotice(t('Статус конкурса обновлён.'));
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : t('Ошибка изменения статуса'));
     } finally {
@@ -608,13 +631,46 @@ export const AdminPage = () => {
             <strong className={css.statValue}>{loading ? '…' : applicationCount}</strong>
           </article>
           <article className={css.statCard}>
-            <span className={css.statLabel}>{t('Приём заявок')}</span>
-            <strong className={`${css.eventState} ${eventClosed ? css.closed : css.open}`}>
-              {loading ? '…' : eventClosed ? t('Закрыт') : t('Открыт')}
+            <span className={css.statLabel}>{t('Статус конкурса')}</span>
+            <strong className={`${css.eventState} ${applicationsOpen ? css.open : css.closed}`}>
+              {loading ? '…' : eventStatusLabel(eventStatus)}
             </strong>
-            {can('event:manage') && <button className={css.textButton} onClick={toggleEvent} disabled={loading || busy}>
-              {eventClosed ? t('Открыть приём') : t('Закрыть приём')}
-            </button>}
+            {can('event:manage') && !loading && (
+              <div className={css.eventActions}>
+                {eventStatus === 'DRAFT' && (
+                  <button className={css.textButton} onClick={() => void changeEventStatus('APPLICATIONS_OPEN')} disabled={busy}>
+                    {t('Открыть приём')}
+                  </button>
+                )}
+                {eventStatus === 'APPLICATIONS_OPEN' && (
+                  <>
+                    <button className={css.textButton} onClick={() => void changeEventStatus('APPLICATIONS_CLOSED')} disabled={busy}>
+                      {t('Закрыть приём')}
+                    </button>
+                    {applicationCount === 0 && (
+                      <button className={css.textButton} onClick={() => void changeEventStatus('DRAFT')} disabled={busy}>
+                        {t('Вернуть в подготовку')}
+                      </button>
+                    )}
+                  </>
+                )}
+                {eventStatus === 'APPLICATIONS_CLOSED' && (
+                  <>
+                    <button className={css.textButton} onClick={() => void changeEventStatus('APPLICATIONS_OPEN')} disabled={busy}>
+                      {t('Открыть приём')}
+                    </button>
+                    <button className={css.textButton} onClick={() => void changeEventStatus('FINISHED')} disabled={busy}>
+                      {t('Завершить конкурс')}
+                    </button>
+                  </>
+                )}
+                {eventStatus === 'FINISHED' && (
+                  <button className={css.textButton} onClick={() => void changeEventStatus('APPLICATIONS_CLOSED')} disabled={busy}>
+                    {t('Возобновить конкурс')}
+                  </button>
+                )}
+              </div>
+            )}
           </article>
         </section>
 
@@ -690,15 +746,15 @@ export const AdminPage = () => {
                       <p className={css.rejectionReason}><strong>{t('Причина отказа:')}</strong> {application.rejectionReason}</p>
                     )}
                     {can('application:moderate') && <div className={css.moderationActions}>
-                      <button onClick={() => void changeApplicationStatus(application, 'ACCEPTED')} disabled={busy || application.status === 'ACCEPTED'}>{t('Принять')}</button>
+                      <button onClick={() => void changeApplicationStatus(application, 'ACCEPTED')} disabled={busy || contestFinished || application.status === 'ACCEPTED'}>{t('Принять')}</button>
                       <button onClick={() => {
                         setRejectingApplicationId(application.appId);
                         setRejectionDrafts(previous => ({
                           ...previous,
                           [application.appId]: previous[application.appId] ?? application.rejectionReason ?? '',
                         }));
-                      }} disabled={busy || application.status === 'REJECTED'}>{t('Отклонить')}</button>
-                      <button onClick={() => void changeApplicationStatus(application, 'PENDING')} disabled={busy || application.status === 'PENDING'}>{t('Вернуть на рассмотрение')}</button>
+                      }} disabled={busy || contestFinished || application.status === 'REJECTED'}>{t('Отклонить')}</button>
+                      <button onClick={() => void changeApplicationStatus(application, 'PENDING')} disabled={busy || contestFinished || application.status === 'PENDING'}>{t('Вернуть на рассмотрение')}</button>
                     </div>}
                     {rejectingApplicationId === application.appId && (
                       <div className={css.rejectionForm}>
@@ -711,14 +767,14 @@ export const AdminPage = () => {
                               ...previous,
                               [application.appId]: event.target.value,
                             }))}
-                            disabled={busy}
+                            disabled={busy || contestFinished}
                           />
                         </label>
                         <button onClick={() => void changeApplicationStatus(
                           application,
                           'REJECTED',
                           rejectionDrafts[application.appId],
-                        )} disabled={busy}>{t('Подтвердить отклонение')}</button>
+                        )} disabled={busy || contestFinished}>{t('Подтвердить отклонение')}</button>
                         <button onClick={() => setRejectingApplicationId(null)} disabled={busy}>{t('Отмена')}</button>
                       </div>
                     )}
@@ -741,10 +797,10 @@ export const AdminPage = () => {
                                 value={ratingDrafts[work.workId] ?? ''}
                                 onChange={event => setRatingDrafts(previous => ({ ...previous, [work.workId]: event.target.value }))}
                                 aria-label={t('Оценка от 0 до 100')}
-                                disabled={busy || work.broken}
+                                disabled={busy || contestFinished || work.broken}
                               />
-                              <button className={css.textButton} onClick={() => void saveWorkRating(application.appId, work)} disabled={busy || work.broken}>{t('Сохранить оценку')}</button>
-                              {work.isRated && <button className={css.textButton} onClick={() => void clearWorkRating(application.appId, work)} disabled={busy}>{t('Снять оценку')}</button>}</>}
+                              <button className={css.textButton} onClick={() => void saveWorkRating(application.appId, work)} disabled={busy || contestFinished || work.broken}>{t('Сохранить оценку')}</button>
+                              {work.isRated && <button className={css.textButton} onClick={() => void clearWorkRating(application.appId, work)} disabled={busy || contestFinished}>{t('Снять оценку')}</button>}</>}
                               <button className={css.textButton} onClick={() => void downloadFile(work)} disabled={busy || work.broken}>{t('Скачать')}</button>
                             </div>
                           </div>
@@ -768,8 +824,8 @@ export const AdminPage = () => {
               <span className={css.resultCount}>{contests.length} {t('всего')}</span>
             </div>
 
-            {!eventClosed && (
-              <p className={css.contestLockNotice}>{t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.')}</p>
+            {!nominationsEditable && (
+              <p className={css.contestLockNotice}>{t('Номинации можно изменять только во время подготовки конкурса.')}</p>
             )}
 
             <form className={css.contestForm} onSubmit={saveContest}>
@@ -778,6 +834,7 @@ export const AdminPage = () => {
                 <input
                   value={contestDraft.name}
                   onChange={event => setContestDraft(previous => ({ ...previous, name: event.target.value }))}
+                  disabled={!nominationsEditable || busy}
                   required
                 />
               </label>
@@ -786,6 +843,7 @@ export const AdminPage = () => {
                 <textarea
                   value={contestDraft.description}
                   onChange={event => setContestDraft(previous => ({ ...previous, description: event.target.value }))}
+                  disabled={!nominationsEditable || busy}
                   required
                 />
               </label>
@@ -796,6 +854,7 @@ export const AdminPage = () => {
                   min="0"
                   value={contestDraft.startAge}
                   onChange={event => setContestDraft(previous => ({ ...previous, startAge: Number(event.target.value) }))}
+                  disabled={!nominationsEditable || busy}
                   required
                 />
               </label>
@@ -806,11 +865,12 @@ export const AdminPage = () => {
                   min={contestDraft.startAge}
                   value={contestDraft.endAge}
                   onChange={event => setContestDraft(previous => ({ ...previous, endAge: Number(event.target.value) }))}
+                  disabled={!nominationsEditable || busy}
                   required
                 />
               </label>
               <div className={css.contestFormActions}>
-                <Button variant="primary" type="submit" disabled={busy}>
+                <Button variant="primary" type="submit" disabled={busy || !nominationsEditable}>
                   {editingContestId === null ? t('Создать номинацию') : t('Сохранить изменения')}
                 </Button>
                 {editingContestId !== null && (
@@ -833,14 +893,14 @@ export const AdminPage = () => {
                     <button
                       className={css.textButton}
                       onClick={() => editContest(contest)}
-                      disabled={busy || !eventClosed}
-                      title={!eventClosed ? t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.') : undefined}
+                      disabled={busy || !nominationsEditable}
+                      title={!nominationsEditable ? t('Номинации можно изменять только во время подготовки конкурса.') : undefined}
                     >{t('Редактировать')}</button>
                     <button
                       className={css.textButton}
                       onClick={() => void deleteContest(contest)}
-                      disabled={busy || !eventClosed}
-                      title={!eventClosed ? t('Редактирование и удаление номинаций недоступно, пока конкурс идёт и приём заявок открыт.') : undefined}
+                      disabled={busy || !nominationsEditable}
+                      title={!nominationsEditable ? t('Номинации можно изменять только во время подготовки конкурса.') : undefined}
                     >{t('Удалить')}</button>
                   </div>
                 </article>

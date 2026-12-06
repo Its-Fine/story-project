@@ -1,4 +1,5 @@
 import { apiClient, PARTICIPANT_BASE_URL } from './client';
+import { EventState } from './event';
 
 export interface Application {
   appId: number;
@@ -70,6 +71,14 @@ export interface UpdateApplicationRequest {
 }
 
 export const applicationsApi = {
+  getEventStatus: (token: string) =>
+    apiClient<EventState>({
+      api: '/event/status',
+      method: 'GET',
+      token,
+      baseUrl: PARTICIPANT_BASE_URL,
+    }),
+
   getContests: (token: string) =>
     apiClient<Contest[]>({
       api: '/contests/all',

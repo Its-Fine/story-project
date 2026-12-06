@@ -6,6 +6,7 @@ import { applicationsApi, Contest } from '../../api/applications';
 import { usersApi } from '../../api/users';
 import { storageApi } from '../../api/storage';
 import { getAccessToken } from '../../api/client';
+import { EventStatus } from '../../api/event';
 import { useLanguage } from '../../contexts/LanguageContext';
 import css from './index.module.scss';
 
@@ -63,6 +64,7 @@ export const ApplicationPage = () => {
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [isUploading, setIsUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [eventStatus, setEventStatus] = useState<EventStatus>('APPLICATIONS_OPEN');
   const [notification, setNotification] = useState<{
     show: boolean;
     message: string;
@@ -79,7 +81,11 @@ export const ApplicationPage = () => {
       navigate('/');
       return;
     }
-    void Promise.all([applicationsApi.getContests(token), usersApi.getAccountData(token)]).then(([catalogue, account]) => {
+    void Promise.all([
+      applicationsApi.getContests(token),
+      usersApi.getAccountData(token),
+      applicationsApi.getEventStatus(token),
+    ]).then(([catalogue, account, event]) => {
       if (catalogue.data) setContests(catalogue.data);
       else showNotification(catalogue.error?.message || t('Не удалось загрузить номинации'), 'error');
       if (account.data) {
@@ -90,6 +96,18 @@ export const ApplicationPage = () => {
           email: account.data!.email,
           birthDate: account.data!.birthDate,
         }));
+      }
+      if (event.data) {
+        setEventStatus(event.data.status);
+        if (!event.data.applicationsOpen) {
+          setNotification({
+            show: true,
+            message: event.data.finished
+              ? t('Конкурс завершён. Новые заявки не принимаются.')
+              : t('Приём заявок сейчас закрыт.'),
+            type: 'error',
+          });
+        }
       }
     });
   }, [navigate, t]);
@@ -357,6 +375,12 @@ export const ApplicationPage = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (eventStatus !== 'APPLICATIONS_OPEN') {
+      showNotification(eventStatus === 'FINISHED'
+        ? t('Конкурс завершён. Новые заявки не принимаются.')
+        : t('Приём заявок сейчас закрыт.'), 'error');
+      return;
+    }
     if (!validateForm()) return;
     if (submitting) return;
 
@@ -740,7 +764,7 @@ export const ApplicationPage = () => {
               <button type="button" className={`${css.btn} ${css.btnSecondary}`} onClick={handleClear} disabled={isUploading}>
                 {t('Очистить')}
               </button>
-              <button type="submit" className={`${css.btn} ${css.btnPrimary}`} disabled={isUploading || submitting}>
+              <button type="submit" className={`${css.btn} ${css.btnPrimary}`} disabled={isUploading || submitting || eventStatus !== 'APPLICATIONS_OPEN'}>
                 {isUploading ? t('Загрузка...') : t('Отправить заявку')}
               </button>
             </div>

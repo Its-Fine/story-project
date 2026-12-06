@@ -7,6 +7,6 @@ body:
   type: text
   content: |-
     {
-      "closed": true
+      "status": "APPLICATIONS_CLOSED"
     }
 order: 21000

@@ -8,6 +8,7 @@ import com.example.story.mapper.WorkMapper;
 import com.example.story.repository.ApplicationRepository;
 import com.example.story.repository.UserRepository;
 import com.example.story.repository.WorkRepository;
+import com.example.story.service.EventService;
 import com.example.story.service.storage.StorageService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -30,8 +32,9 @@ class AdminWorksServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final WorkMapper mapper = mock(WorkMapper.class);
     private final StorageService storage = mock(StorageService.class);
+    private final EventService eventService = mock(EventService.class);
     private final AdminWorksService service = new AdminWorksService(
-            works, mock(ApplicationRepository.class), users, mapper, storage);
+            works, mock(ApplicationRepository.class), users, mapper, storage, eventService);
 
     @BeforeEach
     void authenticateWorkRater() {
@@ -73,5 +76,15 @@ class AdminWorksServiceTest {
         assertThat(work.getRatedAt()).isNotNull();
         assertThat(work.getFileName()).isEqualTo("unchanged-object.png");
         verifyNoInteractions(storage);
+    }
+
+    @Test
+    void finishedContestRejectsRatingChanges() {
+        when(eventService.isFinished()).thenReturn(true);
+
+        assertThatThrownBy(() -> service.updateRating(7L, new RequestWorkRatingDto()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("finished");
+        verifyNoInteractions(works);
     }
 }
